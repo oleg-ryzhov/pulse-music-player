@@ -1,19 +1,29 @@
-# Pulse: Project Handoff (updated Dec 9, 2026)
+# Pulse: Project Handoff (updated Dec 9, 2026, end of S02)
 
-## UPDATE (end of Dec 9 chat) 
-- S01 files are written: project at ~/AndroidStudioProjects/PulseMusicPlayer. Remaining: run it on the phone and commit `s01`. Confirm this first.
-- Package is `com.example.pulse_music_player` (not com.example.pulse). minSdk 26. PulseApp.kt is in that package, registered in the manifest.
-- Versions in libs.versions.toml: Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2 (the earlier 1.11.1 was unverified and dropped). Template: AGP 9.5.3, Kotlin 2.2.10, compileSdk/targetSdk 37.
-- The seven S01 permissions are in the manifest.
-- Phone Android version: Android 17 [DECIDED]. Section 4's [OPEN] item is closed.
-- Room and KSP are not added yet. Add them in S03, using versions from libs.versions.toml and checking them first.
-- Next session: S02. Do not ask about the Android version again.
+## UPDATE (end of S02, Dec 9 chat)
+- S01 and S02 are done. The S02 build is green (Build tab: BUILD SUCCESSFUL). S02 has **not** been run on the phone: the user chose to skip phone tests until after S04 because testing is slow. The first real phone run (which also checks S02 and S03) happens at S04. `[DECIDED]`
+- `s02` commit and tag: the user was told to commit, tag and push. Confirm with `git log --oneline`. `[ASSUMED]`
+- Project: ~/AndroidStudioProjects/PulseMusicPlayer. Package `com.example.pulse_music_player`. minSdk 26. Template: AGP 9.5.3, Kotlin 2.2.10, compileSdk/targetSdk 37.
+- Versions in libs.versions.toml: Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2. The seven S01 permissions are in the manifest.
+- Phone Android version: Android 17 `[DECIDED]`. Do not ask again.
+- Room and KSP are not added yet. S03 adds them, using versions checked against libs.versions.toml and the template's Kotlin version.
+- S02 file map (paths under `app/src/main/java/com/example/pulse_music_player/`):
+    - New: `ui/MainScaffold.kt`, `ui/PlaceholderScreen.kt`, `ui/nav/PulseNavHost.kt`.
+    - Modified: `MainActivity.kt`, `ui/theme/Theme.kt`.
+    - Unchanged: `PulseApp.kt`, manifest, Gradle files. `ui/theme/Color.kt` and `Type.kt` are unused template files.
+- S02 public signatures: `enum PulseTab(label: String, glyph: String)` (Library, Playlists, Events, Settings); `PulseNavHost(selected: PulseTab, modifier)`; `PlaceholderScreen(title, hint, modifier)`; `MainScaffold()` with a private `MiniPlayerStub()` that S07 replaces; `PulseTheme(darkTheme, dynamicColor)` (dynamic color on Android 12+, default Material typography). Tab selection is a `rememberSaveable` Int. There is no navigation-compose dependency.
+- Known environment quirks:
+    - `androidx.compose.material.icons` does not resolve in the template, so tab icons are text glyphs. Real icons need a Gradle dependency: a separate small task, after checking libs.versions.toml.
+    - Android Studio's Problems tab shows red `java.io.Serializable` errors even when the build is green (stale IDE analysis, cause not confirmed). Trust the Build tab. `Enum.entries` compiles fine.
+    - The user had trouble placing files in the right folders. In every code session, give the full folder path per file and say: right-click the folder, New, Kotlin Class/File, select all, paste.
+- Reading the repo: only the repo root could be fetched by the AI; subfolder URLs (`/tree/main/app`) were blocked. Do not count on reading code from GitHub. At the start of S03, ask the user to paste `gradle/libs.versions.toml`, `app/build.gradle.kts`, `PulseApp.kt` and `AndroidManifest.xml`.
+- Next session: S03 (database v1, Room and KSP). Do not ask about the Android version again.
 
 ---
 
 ## 0. Instructions for the AI reading this
 
-1. **Do not restart planning.** The plan is set. Continue from Section 9 (session plan). Start at S02 unless the user says otherwise. Confirm S01 with the user first.
+1. **Do not restart planning.** The plan is set. Continue from Section 9 (session plan). Start at S03 unless the user says otherwise. S01 and S02 are done (see the UPDATE block at the top).
 2. **Respect the tags.** `[DECIDED]` = confirmed by the user. `[ASSUMED]` = assumed and not contradicted; confirm if it matters. `[OPEN]` = unresolved; ask one question at a time.
 3. **You cannot build or run the app.** Write code as **complete files** the user pastes into Android Studio, builds, and tests on a real phone. The user reports results back.
 4. **Standing rule for code replies:** list every file as **new**, **modified**, or **unchanged**. Max about 5 files and about 600 lines per session. If a task is bigger, split it and say so.
@@ -24,6 +34,7 @@
 9. **Never ask more than one question per reply.**
 10. **Account and restriction boundaries.** Do not sign in to any account on the user's behalf, do not handle or request passwords or API keys, and do not help get around school or device restrictions. Suggest the user do sign-ins and key creation themselves on a device they are allowed to use.
 11. **Keep replies short.** The user has limited AI usage and limited time. Prefer one focused deliverable per reply.
+12. **Folder paths and file placement.** For every file, give the full folder path and state whether it is new, modified or unchanged. The user pastes files into Android Studio by hand.
 
 ---
 
@@ -31,7 +42,7 @@
 
 - **App:** Pulse. Personal project, not published. `[DECIDED]` (Earlier name "Pivot Music" was dropped. "Pulse" is already used by another Android player, which is fine for a personal build.)
 - **Platform:** native Android. Kotlin, Jetpack Compose, Media3 (ExoPlayer), Room (KSP), DataStore, WorkManager. minSdk 26. No Hilt; a hand-written `AppContainer`. `[DECIDED]`
-- **Package:** `com.example.pulse` `[DECIDED]` (can change before first real release; keep it for now)
+- **Package:** `com.example.pulse_music_player` `[DECIDED]` (what Android Studio created; keep it)
 - **Music source:** local audio files on the phone only, read through MediaStore. No streaming. `[DECIDED]`
 - **Developer:** Oleg. Hands-on, self-directed. Fluent in English and Russian. Based in Cyprus. Works on a school-managed Chromebook (Crostini Linux container, Arch) and may have a personal computer for AI tools.
 - **Deadline:** **New Year's Eve, December 31, 2026, is the absolute deadline for everything.** The Pivot feature is last in priority. `[DECIDED]`
@@ -39,11 +50,11 @@
 
 ---
 
-## 2. Current status (as of Dec 9, 2026)
+## 2. Current status (as of Dec 9, 2026, end of S02)
 
-- **S01 (project bootstrap) is not done yet.** The project may exist in Android Studio (`pulse-music-player` appears in the IDE title bar, from an earlier attempt), but it is unverified. Confirm before S02: the app launches on the phone, `libs.versions.toml` and `build.gradle.kts` are set, and `git init` is done.
-- No code has been committed. No database, playback, or UI yet.
-- Progress has been slow. The plan below is deliberately small.
+- S01 and S02 are done and the build is green. See the UPDATE block at the top for the file map and quirks.
+- The app has not been run on the phone since S02. The first phone run is planned after S04.
+- No database, scanner, playback, or real UI yet. Progress has been slow, so the plan stays deliberately small.
 
 ---
 
@@ -57,6 +68,7 @@
 - **Personal computer:** may be available for AI tools (Antigravity or Gemini CLI). Unconfirmed. Ask the user before assuming.
 - **Memory on the Chromebook:** about 5 GB used of 6.3 GB, no swap. Close other apps before Gradle builds.
 - **Phone testing:** USB cable is the safe default. Wireless ADB may be blocked by school network rules; check before relying on it.
+- USB sharing from ChromeOS to Linux (Crostini) is unconfirmed on the school-managed device, and the phone has not been connected yet. An emulator is unlikely to fit in the available RAM.
 - **Free AI quotas** (Antigravity, Gemini CLI) are weekly or daily and can run out mid-session. Keep each session small.
 
 ---
@@ -75,7 +87,7 @@
 | Auto DJ meaning | `[OPEN]` | Post-New-Year. Mixing plus synthesized effects, or generated songs? Ask later. |
 | Static vs living feeds | `[OPEN]` | Post-New-Year. |
 | Energy values | `[DECIDED]` | Manual energy (0 to 100) per track for v1. AI energy is post-New-Year. |
-| Phone Android version | `[OPEN]` | Needed for permissions and background-restriction advice. Ask the user at S02. |
+| Phone Android version | `[DECIDED]` | Android 17. |
 
 ---
 
@@ -201,7 +213,7 @@ A playlist is an ordered list of tracks. An event has a **pool** (a playlist), a
 
 ### 8.4 Dependencies
 
-- Media3 (ExoPlayer, session), DataStore (preferences), WorkManager. Room with KSP, versions matching the user's template Kotlin version. Versions from the earlier S01 instructions: Media3 1.11.1, DataStore 1.2.1, WorkManager 2.11.1. **Verify before use**; the user's template determines the right Kotlin and KSP versions.
+- Media3 (ExoPlayer, session), DataStore (preferences), WorkManager. Room with KSP, versions matching the user's template Kotlin version. Versions in use (libs.versions.toml): Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2. Template: AGP 9.5.3, Kotlin 2.2.10. Room and KSP are not added yet (S03): check versions first.
 - No OkHttp or serialization needed in v1.
 
 ---
@@ -212,7 +224,7 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 
 | Date | Sessions | Focus |
 |---|---|---|
-| Dec 9 (today) | S01 (by hand, the user) | Project, dependencies, permissions, git init, launches on phone |
+| Dec 9 | S01 (by hand, the user), S02 | Project, dependencies, permissions, git init, launches on phone |
 | Dec 10 | S02, S03 | App shell with four tabs; database with all tables |
 | Dec 11 | S04, S05 | Library scanner; background playback service |
 | Dec 12 | S06, S07 | Library screen; mini-player and Now Playing |
@@ -240,11 +252,11 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 
 ## 10. Session cards
 
-### S01 · Bootstrap (by hand, the user)
-- Goal: Android project (Empty Activity, Compose, Kotlin, minSdk 26, package `com.example.pulse`). Add Media3, DataStore, and WorkManager dependencies. Add permissions: READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE (max SDK 32), POST_NOTIFICATIONS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, WAKE_LOCK, INTERNET. Create `PulseApp.kt`. Add `HANDOFF.md`. `git init`.
+### S01 · Bootstrap (by hand, the user) · DONE
+- Goal: Android project (Empty Activity, Compose, Kotlin, minSdk 26, package `com.example.pulse_music_player`). Add Media3, DataStore, and WorkManager dependencies. Add permissions: READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE (max SDK 32), POST_NOTIFICATIONS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, WAKE_LOCK, INTERNET. Create `PulseApp.kt`. Add `HANDOFF.md`. `git init`.
 - Verify: app launches on the phone. Commit as `s01`.
 
-### S02 · App shell
+### S02 · App shell · DONE (build green, not yet run on the phone)
 - Goal: four bottom tabs (Library, Playlists, Events, Settings), placeholder screens, mini-player stub, light/dark theme.
 - New: `ui/theme/*`, `ui/nav/PulseNavHost.kt`, `ui/MainScaffold.kt`, placeholder screens. Touches: `MainActivity.kt`.
 - Verify: tabs switch; state survives rotation.
@@ -252,6 +264,7 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 ### S03 · Database v1
 - Goal: all entities from Section 8.2 (including Event, CurvePoint, Pivot, PlanItem), DAOs, `PulseDatabase` (version 1), `AppContainer`.
 - Touches: `PulseApp.kt`. Verify: instrumented insert-and-query test passes.
+- Also in S03: add Room and KSP to `libs.versions.toml` and `app/build.gradle.kts`. The user pastes those files plus `PulseApp.kt` and the manifest first.
 
 ### S04 · Library scanner
 - Goal: MediaStore query, permission gate (API-aware), insert or update tracks, remove deleted files, read genre.
@@ -400,6 +413,7 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 
 ## 14. First steps in the new chat
 
-1. Confirm you've read this file. Say which session is next (S02, unless S01 isn't finished).
-2. Ask the user: (a) phone Android version; (b) whether S01 is finished. Ask one at a time.
-3. Deliver the next session in the format from Section 11.
+1. Confirm you've read this file. Say which session is next (S03, unless the user says otherwise).
+2. Check the repo root as the project instructions say. Subfolders may not load; if so, ask the user to paste the files listed under **Touches** (plus `libs.versions.toml` and `app/build.gradle.kts` for S03).
+3. Ask the user whether the `s02` commit and tag exist, one question at a time. Do not ask about the Android version.
+4. Deliver the next session in the format from Section 11.
