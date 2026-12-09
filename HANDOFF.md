@@ -1,6 +1,6 @@
 # Pulse: Project Handoff (updated Dec 9, 2026)
 
-## UPDATE (end of Dec 9 chat)
+## UPDATE (end of Dec 9 chat) 
 - S01 files are written: project at ~/AndroidStudioProjects/PulseMusicPlayer. Remaining: run it on the phone and commit `s01`. Confirm this first.
 - Package is `com.example.pulse_music_player` (not com.example.pulse). minSdk 26. PulseApp.kt is in that package, registered in the manifest.
 - Versions in libs.versions.toml: Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2 (the earlier 1.11.1 was unverified and dropped). Template: AGP 9.5.3, Kotlin 2.2.10, compileSdk/targetSdk 37.
