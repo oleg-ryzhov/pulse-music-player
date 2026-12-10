@@ -8,7 +8,7 @@ New: data/db/Entities.kt, Daos.kt, PulseDatabase.kt, AppContainer.kt, PulseDatab
 AppContainer.kt sits in the data/db folder but should declare package com.example.pulse_music_player. Check that this is the case.
 DAOs exposed by AppContainer: trackDao, tagDao, playlistDao, eventDao.
 Next session: S04 (library scanner). It needs the phone connected by USB for the first real run.
-  
+   
 ---
 
 ## 0. Instructions for the AI reading this
