@@ -1,29 +1,25 @@
-# Pulse: Project Handoff (updated Dec 9, 2026, end of S02)
+# Pulse: Project Handoff (updated Dec 10, 2026, S05 written)
 
-## UPDATE (end of S02, Dec 9 chat)
-- S01 and S02 are done. The S02 build is green (Build tab: BUILD SUCCESSFUL). S02 has **not** been run on the phone: the user chose to skip phone tests until after S04 because testing is slow. The first real phone run (which also checks S02 and S03) happens at S04. `[DECIDED]`
-- `s02` commit and tag: the user was told to commit, tag and push. Confirm with `git log --oneline`. `[ASSUMED]`
-- Project: ~/AndroidStudioProjects/PulseMusicPlayer. Package `com.example.pulse_music_player`. minSdk 26. Template: AGP 9.5.3, Kotlin 2.2.10, compileSdk/targetSdk 37.
-- Versions in libs.versions.toml: Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2. The seven S01 permissions are in the manifest.
-- Phone Android version: Android 17 `[DECIDED]`. Do not ask again.
-- Room and KSP are not added yet. S03 adds them, using versions checked against libs.versions.toml and the template's Kotlin version.
-- S02 file map (paths under `app/src/main/java/com/example/pulse_music_player/`):
-  - New: `ui/MainScaffold.kt`, `ui/PlaceholderScreen.kt`, `ui/nav/PulseNavHost.kt`.
-  - Modified: `MainActivity.kt`, `ui/theme/Theme.kt`.
-  - Unchanged: `PulseApp.kt`, manifest, Gradle files. `ui/theme/Color.kt` and `Type.kt` are unused template files.
-- S02 public signatures: `enum PulseTab(label: String, glyph: String)` (Library, Playlists, Events, Settings); `PulseNavHost(selected: PulseTab, modifier)`; `PlaceholderScreen(title, hint, modifier)`; `MainScaffold()` with a private `MiniPlayerStub()` that S07 replaces; `PulseTheme(darkTheme, dynamicColor)` (dynamic color on Android 12+, default Material typography). Tab selection is a `rememberSaveable` Int. There is no navigation-compose dependency.
-- Known environment quirks:
-  - `androidx.compose.material.icons` does not resolve in the template, so tab icons are text glyphs. Real icons need a Gradle dependency: a separate small task, after checking libs.versions.toml.
-  - Android Studio's Problems tab shows red `java.io.Serializable` errors even when the build is green (stale IDE analysis, cause not confirmed). Trust the Build tab. `Enum.entries` compiles fine.
-  - The user had trouble placing files in the right folders. In every code session, give the full folder path per file and say: right-click the folder, New, Kotlin Class/File, select all, paste.
-- Reading the repo: only the repo root could be fetched by the AI; subfolder URLs (`/tree/main/app`) were blocked. Do not count on reading code from GitHub. At the start of S03, ask the user to paste `gradle/libs.versions.toml`, `app/build.gradle.kts`, `PulseApp.kt` and `AndroidManifest.xml`.
-- Next session: S03 (database v1, Room and KSP). Do not ask about the Android version again.
+## UPDATE (S05 written, Dec 10 chat)
+- S01 to S04 are committed. S05 is written but **not yet built or run**.
+- The S04 commit changed `AppContainer.kt` to package `...data.db`, which broke the reference in `PulseApp.kt`. S05 restores package `com.example.pulse_music_player` (the file still sits in `data/db/`).
+- Phone test results for S02 to S04: not recorded. `[OPEN]`
+- Project: ~/AndroidStudioProjects/PulseMusicPlayer. minSdk 26, compileSdk/targetSdk 37, AGP 9.5.3, Kotlin 2.2.10, Media3 1.10.1, Room 2.8.5, KSP 2.3.10.
+- Phone: Android 17 `[DECIDED]`. Do not ask again.
+- Database: version 1, 9 tables. `exportSchema = false` and destructive migration stay until C1 (Dec 15).
+- S04 files: `data/scan/MediaScanner.kt`, `data/repo/LibraryRepository.kt`, `ui/library/LibraryGate.kt`.
+- S05 files: new `playback/PlaybackService.kt`, `playback/PlayerController.kt`; modified `AndroidManifest.xml`, `AppContainer.kt`, `ui/library/LibraryGate.kt` (temporary playback test buttons).
+- S05 signatures: `AppContainer.playerController`; `PlayerController.state: StateFlow<PlayerState>`, `connect()`, `play(tracks, startIndex)`, `togglePlayPause()`, `next()`, `previous()`, `seekTo(ms)`, `positionMs()`.
+- Android 17 silences background audio without a suitable foreground service. For targetSdk 37 that service must be started while the app is visible or by a user action. Check this in S21 and S23 before relying on a background or alarm-triggered start. See developer.android.com/about/versions/17/changes/bg-audio
+- Quirks: material icons do not resolve (text glyphs used). Problems tab may show false `java.io.Serializable` errors; trust the Build tab. Give full folder paths for every file.
+- The AI can `git clone` the repo and read all files, when its tools allow it.
+- Next session: S06 (library screen), after S05 passes on the phone.
 
 ---
 
 ## 0. Instructions for the AI reading this
 
-1. **Do not restart planning.** The plan is set. Continue from Section 9 (session plan). Start at S03 unless the user says otherwise. S01 and S02 are done (see the UPDATE block at the top).
+1. **Do not restart planning.** The plan is set. Continue from Section 9 (session plan). Take the next session from the UPDATE block at the top.
 2. **Respect the tags.** `[DECIDED]` = confirmed by the user. `[ASSUMED]` = assumed and not contradicted; confirm if it matters. `[OPEN]` = unresolved; ask one question at a time.
 3. **You cannot build or run the app.** Write code as **complete files** the user pastes into Android Studio, builds, and tests on a real phone. The user reports results back.
 4. **Standing rule for code replies:** list every file as **new**, **modified**, or **unchanged**. Max about 5 files and about 600 lines per session. If a task is bigger, split it and say so.
@@ -50,11 +46,9 @@
 
 ---
 
-## 2. Current status (as of Dec 9, 2026, end of S02)
+## 2. Current status
 
-- S01 and S02 are done and the build is green. See the UPDATE block at the top for the file map and quirks.
-- The app has not been run on the phone since S02. The first phone run is planned after S04.
-- No database, scanner, playback, or real UI yet. Progress has been slow, so the plan stays deliberately small.
+See the UPDATE block at the top.
 
 ---
 
@@ -413,7 +407,6 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 
 ## 14. First steps in the new chat
 
-1. Confirm you've read this file. Say which session is next (S03, unless the user says otherwise).
-2. Check the repo root as the project instructions say. Subfolders may not load; if so, ask the user to paste the files listed under **Touches** (plus `libs.versions.toml` and `app/build.gradle.kts` for S03).
-3. Ask the user whether the `s02` commit and tag exist, one question at a time. Do not ask about the Android version.
-4. Deliver the next session in the format from Section 11.
+1. Clone the repo and read this file.
+2. Compare it with `git log` and the code, and report any mismatch.
+3. Deliver the next session in the format from Section 11.

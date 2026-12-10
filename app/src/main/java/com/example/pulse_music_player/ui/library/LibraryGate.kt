@@ -12,12 +12,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.pulse_music_player.data.db.Track
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +38,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.pulse_music_player.PulseApp
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.ScanState
+import com.example.pulse_music_player.playback.PlayerController
 
 private val audioPermission: String
     get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -52,7 +55,8 @@ private fun Context.hasAudioPermission(): Boolean =
 fun LibraryGate(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val activity = context as ComponentActivity
-    val repository = (context.applicationContext as PulseApp).container.libraryRepository
+    val container = (context.applicationContext as PulseApp).container
+    val repository = container.libraryRepository
 
     var granted by remember { mutableStateOf(context.hasAudioPermission()) }
     var denied by remember { mutableStateOf(false) }
@@ -82,6 +86,8 @@ fun LibraryGate(modifier: Modifier = Modifier) {
     ) {
         if (granted) {
             ScanStatus(repository)
+            val tracks by repository.tracks.collectAsState(initial = emptyList())
+            PlaybackTest(container.playerController, tracks)
         } else {
             Text(
                 text = "Pulse needs access to your audio files to build the library.",
@@ -134,5 +140,32 @@ private fun ScanStatus(repository: LibraryRepository) {
     )
     Button(onClick = { repository.rescan() }, enabled = state != ScanState.Scanning) {
         Text("Rescan")
+    }
+}
+
+/** Temporary controls to test the playback service. S06 and S07 replace them. */
+@Composable
+private fun PlaybackTest(player: PlayerController, tracks: List<Track>) {
+    val state by player.state.collectAsState()
+
+    // Reconnect so the screen shows what is already playing.
+    LaunchedEffect(Unit) { player.connect() }
+
+    Text(
+        text = state.title?.let { title ->
+            state.artist?.let { "$title - $it" } ?: title
+        } ?: "Nothing playing",
+        textAlign = TextAlign.Center
+    )
+    state.error?.let { Text("Playback error: $it") }
+    Button(onClick = { player.play(tracks) }, enabled = tracks.isNotEmpty()) {
+        Text("Play from the first track")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { player.previous() }) { Text("Previous") }
+        TextButton(onClick = { player.togglePlayPause() }) {
+            Text(if (state.isPlaying) "Pause" else "Play")
+        }
+        TextButton(onClick = { player.next() }) { Text("Next") }
     }
 }

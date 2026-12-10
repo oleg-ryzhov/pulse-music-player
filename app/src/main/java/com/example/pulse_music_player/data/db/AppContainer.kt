@@ -1,9 +1,10 @@
-package com.example.pulse_music_player.data.db
+package com.example.pulse_music_player
 
 import android.content.Context
 import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.scan.MediaScanner
+import com.example.pulse_music_player.playback.PlayerController
 
 /** Hand-written dependency holder (no Hilt). Repositories get added here in later sessions. */
 class AppContainer(context: Context) {
@@ -19,4 +20,6 @@ class AppContainer(context: Context) {
     val libraryRepository: LibraryRepository by lazy {
         LibraryRepository(database, MediaScanner(appContext.contentResolver))
     }
+
+    val playerController: PlayerController by lazy { PlayerController(appContext) }
 }
