@@ -1,0 +1,103 @@
+package com.example.pulse_music_player.data.repo
+
+import androidx.room.withTransaction
+import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.scan.MediaScanner
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface ScanState {
+    data object Idle : ScanState
+    data object Scanning : ScanState
+    data class Done(
+        val added: Int,
+        val updated: Int,
+        val removed: Int,
+        val tookMs: Long
+    ) : ScanState
+    data class Failed(val message: String) : ScanState
+}
+
+class LibraryRepository(
+    private val database: PulseDatabase,
+    private val scanner: MediaScanner
+) {
+    // Lives as long as the app, so switching tabs or rotating does not cancel a scan.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
+    val scanState: StateFlow<ScanState> = _scanState.asStateFlow()
+
+    val tracks: Flow<List<Track>> = database.trackDao().observeAll()
+
+    /** Call only when the audio permission is granted, and from the main thread. */
+    fun rescan() {
+        if (_scanState.value == ScanState.Scanning) return
+        _scanState.value = ScanState.Scanning
+        scope.launch {
+            _scanState.value = try {
+                sync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ScanState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    private suspend fun sync(): ScanState.Done {
+        val start = System.currentTimeMillis()
+        val found = scanner.scan()
+        val dao = database.trackDao()
+        var added = 0
+        var updated = 0
+        var removed = 0
+
+        database.withTransaction {
+            val existing = dao.getAll().associateBy { it.mediaStoreId }
+
+            val newTracks = found.filter { it.mediaStoreId !in existing }
+            dao.insertAll(newTracks)
+            added = newTracks.size
+
+            for (file in found) {
+                val old = existing[file.mediaStoreId] ?: continue
+                // Keep what the user may have set: energy, BPM, drop offset, genre.
+                val merged = file.copy(
+                    id = old.id,
+                    genre = old.genre ?: file.genre,
+                    energy = old.energy,
+                    bpm = old.bpm,
+                    dropOffsetMs = old.dropOffsetMs,
+                    energySource = old.energySource
+                )
+                if (merged != old) {
+                    dao.update(merged)
+                    updated++
+                }
+            }
+
+            // An empty result could be a temporary MediaStore problem. Deleting would
+            // also wipe tags and playlist entries, so keep everything in that case.
+            if (found.isNotEmpty()) {
+                val foundIds = found.mapTo(HashSet()) { it.mediaStoreId }
+                for (old in existing.values) {
+                    if (old.mediaStoreId !in foundIds) {
+                        dao.delete(old)
+                        removed++
+                    }
+                }
+            }
+        }
+
+        return ScanState.Done(added, updated, removed, System.currentTimeMillis() - start)
+    }
+}

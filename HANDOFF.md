@@ -1,14 +1,24 @@
 # Pulse: Project Handoff (updated Dec 9, 2026, end of S02)
 
-UPDATE (end of S03, Dec 10 chat)
-S01, S02 and S03 are done. Build is green. Nothing has been run on the phone yet. First phone run is after S04. [DECIDED]
-Added Room 2.8.5 and KSP 2.3.10 (checked online against AGP 9.5.3 and Kotlin 2.2.10) to libs.versions.toml and the Gradle files.
-Database v1 has 9 tables: tracks, tags, track_tags, playlists, playlist_items, events, curve_points, pivots, plan_items. exportSchema = false and fallbackToDestructiveMigration() stay until C1 (Dec 15).
-New: data/db/Entities.kt, Daos.kt, PulseDatabase.kt, AppContainer.kt, PulseDatabaseTest.kt (androidTest, not yet run). Modified: PulseApp.kt (exposes container), MainActivity.kt (the S02 change was missing from git; it now uses PulseTheme { MainScaffold() }).
-AppContainer.kt sits in the data/db folder but should declare package com.example.pulse_music_player. Check that this is the case.
-DAOs exposed by AppContainer: trackDao, tagDao, playlistDao, eventDao.
-Next session: S04 (library scanner). It needs the phone connected by USB for the first real run.
-   
+## UPDATE (end of S02, Dec 9 chat)
+- S01 and S02 are done. The S02 build is green (Build tab: BUILD SUCCESSFUL). S02 has **not** been run on the phone: the user chose to skip phone tests until after S04 because testing is slow. The first real phone run (which also checks S02 and S03) happens at S04. `[DECIDED]`
+- `s02` commit and tag: the user was told to commit, tag and push. Confirm with `git log --oneline`. `[ASSUMED]`
+- Project: ~/AndroidStudioProjects/PulseMusicPlayer. Package `com.example.pulse_music_player`. minSdk 26. Template: AGP 9.5.3, Kotlin 2.2.10, compileSdk/targetSdk 37.
+- Versions in libs.versions.toml: Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2. The seven S01 permissions are in the manifest.
+- Phone Android version: Android 17 `[DECIDED]`. Do not ask again.
+- Room and KSP are not added yet. S03 adds them, using versions checked against libs.versions.toml and the template's Kotlin version.
+- S02 file map (paths under `app/src/main/java/com/example/pulse_music_player/`):
+  - New: `ui/MainScaffold.kt`, `ui/PlaceholderScreen.kt`, `ui/nav/PulseNavHost.kt`.
+  - Modified: `MainActivity.kt`, `ui/theme/Theme.kt`.
+  - Unchanged: `PulseApp.kt`, manifest, Gradle files. `ui/theme/Color.kt` and `Type.kt` are unused template files.
+- S02 public signatures: `enum PulseTab(label: String, glyph: String)` (Library, Playlists, Events, Settings); `PulseNavHost(selected: PulseTab, modifier)`; `PlaceholderScreen(title, hint, modifier)`; `MainScaffold()` with a private `MiniPlayerStub()` that S07 replaces; `PulseTheme(darkTheme, dynamicColor)` (dynamic color on Android 12+, default Material typography). Tab selection is a `rememberSaveable` Int. There is no navigation-compose dependency.
+- Known environment quirks:
+  - `androidx.compose.material.icons` does not resolve in the template, so tab icons are text glyphs. Real icons need a Gradle dependency: a separate small task, after checking libs.versions.toml.
+  - Android Studio's Problems tab shows red `java.io.Serializable` errors even when the build is green (stale IDE analysis, cause not confirmed). Trust the Build tab. `Enum.entries` compiles fine.
+  - The user had trouble placing files in the right folders. In every code session, give the full folder path per file and say: right-click the folder, New, Kotlin Class/File, select all, paste.
+- Reading the repo: only the repo root could be fetched by the AI; subfolder URLs (`/tree/main/app`) were blocked. Do not count on reading code from GitHub. At the start of S03, ask the user to paste `gradle/libs.versions.toml`, `app/build.gradle.kts`, `PulseApp.kt` and `AndroidManifest.xml`.
+- Next session: S03 (database v1, Room and KSP). Do not ask about the Android version again.
+
 ---
 
 ## 0. Instructions for the AI reading this

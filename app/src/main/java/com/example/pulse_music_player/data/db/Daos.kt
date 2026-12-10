@@ -31,6 +31,9 @@ interface TrackDao {
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE")
     fun observeAll(): Flow<List<Track>>
 
+    @Query("SELECT * FROM tracks")
+    suspend fun getAll(): List<Track>
+
     @Query("SELECT COUNT(*) FROM tracks")
     suspend fun count(): Int
 }
