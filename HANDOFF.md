@@ -1,9 +1,14 @@
-# Pulse: Project Handoff (updated Dec 10, 2026, S05 written)
+# Pulse: Project Handoff (updated Dec 11, 2026, S06 written)
 
-## UPDATE (S05 written, Dec 10 chat)
-- S01 to S04 are committed. S05 is written but **not yet built or run**.
-- The S04 commit changed `AppContainer.kt` to package `...data.db`, which broke the reference in `PulseApp.kt`. S05 restores package `com.example.pulse_music_player` (the file still sits in `data/db/`).
-- Phone test results for S02 to S04: not recorded. `[OPEN]`
+## UPDATE (S06 written, Dec 11 chat)
+- S01 to S05 are committed. S05 was not tested on a phone. S06 is written but **not yet built or run**.
+- S06 files: new `ui/library/LibraryScreen.kt`, `ui/library/LibraryQuery.kt`; modified `ui/library/LibraryGate.kt` (permission gate only), `ui/nav/PulseNavHost.kt` (tabs keep their state), `HANDOFF.md`.
+- S06 signatures: `LibraryScreen(repository, player, modifier)`; `List<Track>.search(query, sort)`; `LibrarySort`; `LibraryView`; `formatDuration(ms)`.
+- `LibraryScreen.kt` holds a temporary `PlaybackBar`. S07 must remove it when the real mini-player lands.
+- Search, sort and view are not saved across app restarts.
+- AI check: only `LibraryQuery.kt` was compiled and tested (plain JVM with a stand-in Track class).
+- The S04 commit changed `AppContainer.kt` to package `...data.db`, which broke the reference in `PulseApp.kt`. S05 restored package `com.example.pulse_music_player` (the file still sits in `data/db/`).
+- Phone test results for S02 to S06: not recorded. `[OPEN]`
 - Project: ~/AndroidStudioProjects/PulseMusicPlayer. minSdk 26, compileSdk/targetSdk 37, AGP 9.5.3, Kotlin 2.2.10, Media3 1.10.1, Room 2.8.5, KSP 2.3.10.
 - Phone: Android 17 `[DECIDED]`. Do not ask again.
 - Database: version 1, 9 tables. `exportSchema = false` and destructive migration stay until C1 (Dec 15).
@@ -13,7 +18,7 @@
 - Android 17 silences background audio without a suitable foreground service. For targetSdk 37 that service must be started while the app is visible or by a user action. Check this in S21 and S23 before relying on a background or alarm-triggered start. See developer.android.com/about/versions/17/changes/bg-audio
 - Quirks: material icons do not resolve (text glyphs used). Problems tab may show false `java.io.Serializable` errors; trust the Build tab. Give full folder paths for every file.
 - The AI can `git clone` the repo and read all files, when its tools allow it.
-- Next session: S06 (library screen), after S05 passes on the phone.
+- Next: build and test S05 and S06 together on the phone, then S07 (mini-player and Now Playing).
 
 ---
 
@@ -207,7 +212,7 @@ A playlist is an ordered list of tracks. An event has a **pool** (a playlist), a
 
 ### 8.4 Dependencies
 
-- Media3 (ExoPlayer, session), DataStore (preferences), WorkManager. Room with KSP, versions matching the user's template Kotlin version. Versions in use (libs.versions.toml): Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2. Template: AGP 9.5.3, Kotlin 2.2.10. Room and KSP are not added yet (S03): check versions first.
+- Media3 (ExoPlayer, session), DataStore (preferences), WorkManager. Room with KSP, versions matching the user's template Kotlin version. Versions in use (libs.versions.toml): Media3 1.10.1, DataStore 1.2.1, WorkManager 2.11.2. Template: AGP 9.5.3, Kotlin 2.2.10. Room 2.8.5 and KSP 2.3.10 were added in S03.
 - No OkHttp or serialization needed in v1.
 
 ---

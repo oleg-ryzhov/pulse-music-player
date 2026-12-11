@@ -1,6 +1,7 @@
 package com.example.pulse_music_player.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import com.example.pulse_music_player.ui.PlaceholderScreen
 import com.example.pulse_music_player.ui.library.LibraryGate
@@ -17,10 +18,15 @@ fun PulseNavHost(
     selected: PulseTab,
     modifier: Modifier = Modifier
 ) {
-    when (selected) {
-        PulseTab.Library -> LibraryGate(modifier)
-        PulseTab.Playlists -> PlaceholderScreen("Playlists", "Playlists arrive in S10.", modifier)
-        PulseTab.Events -> PlaceholderScreen("Events", "Events arrive in S17.", modifier)
-        PulseTab.Settings -> PlaceholderScreen("Settings", "Settings arrive later.", modifier)
+    // Keeps each tab's search, sort and scroll position while another tab is open.
+    val stateHolder = rememberSaveableStateHolder()
+    stateHolder.SaveableStateProvider(selected.name) {
+        when (selected) {
+            PulseTab.Library -> LibraryGate(modifier)
+            PulseTab.Playlists ->
+                PlaceholderScreen("Playlists", "Playlists arrive in S10.", modifier)
+            PulseTab.Events -> PlaceholderScreen("Events", "Events arrive in S17.", modifier)
+            PulseTab.Settings -> PlaceholderScreen("Settings", "Settings arrive later.", modifier)
+        }
     }
 }
