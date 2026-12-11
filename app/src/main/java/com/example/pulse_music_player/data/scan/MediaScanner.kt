@@ -65,5 +65,7 @@ class MediaScanner(private val resolver: ContentResolver) {
 
     /** MediaStore writes "<unknown>" for missing tags. Treat it and blanks as null. */
     private fun clean(value: String?): String? =
-        value?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown>" }
+        value?.trim()
+            ?.takeIf { it.isNotEmpty() && it != "<unknown>" }
+            ?.let(::repairCyrillic)
 }

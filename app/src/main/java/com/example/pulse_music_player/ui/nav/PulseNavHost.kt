@@ -3,14 +3,16 @@ package com.example.pulse_music_player.ui.nav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.pulse_music_player.ui.PlaceholderScreen
+import com.example.pulse_music_player.ui.icons.PulseIcons
 import com.example.pulse_music_player.ui.library.LibraryGate
 
-enum class PulseTab(val label: String, val glyph: String) {
-    Library("Library", "♪"),
-    Playlists("Playlists", "☰"),
-    Events("Events", "◷"),
-    Settings("Settings", "⚙")
+enum class PulseTab(val label: String, val icon: ImageVector) {
+    Library("Library", PulseIcons.Library),
+    Playlists("Playlists", PulseIcons.Playlists),
+    Events("Events", PulseIcons.Events),
+    Settings("Settings", PulseIcons.Settings)
 }
 
 @Composable

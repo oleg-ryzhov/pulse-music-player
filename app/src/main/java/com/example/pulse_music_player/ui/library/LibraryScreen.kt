@@ -22,7 +22,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,7 +44,6 @@ import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.ScanState
 import com.example.pulse_music_player.playback.PlayerController
-import com.example.pulse_music_player.playback.PlayerState
 
 /** The library: search, sort, three layouts. Tapping a track queues the visible list. */
 @Composable
@@ -201,8 +199,6 @@ fun LibraryScreen(
                 }
             }
         }
-
-        PlaybackBar(player, playerState)
     }
 }
 
@@ -259,7 +255,7 @@ private fun TrackRow(track: Track, compact: Boolean, current: Boolean, onClick: 
     }
 }
 
-/** Text only for now. Cover art arrives with Now Playing (S07). */
+/** Text only. Cover art is shown in the mini-player and Now Playing. */
 @Composable
 private fun GridCell(track: Track, current: Boolean, onClick: () -> Unit) {
     Card(
@@ -285,28 +281,6 @@ private fun GridCell(track: Track, current: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-/** Temporary controls, kept so playback can be tested. S07 replaces them. */
-@Composable
-private fun PlaybackBar(player: PlayerController, state: PlayerState) {
-    if (state.title == null && state.error == null) return
-
-    Surface(modifier = Modifier.fillMaxWidth(), tonalElevation = 6.dp) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            state.title?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            state.error?.let {
-                Text("Playback error: $it", color = MaterialTheme.colorScheme.error)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { player.previous() }) { Text("Previous") }
-                TextButton(onClick = { player.togglePlayPause() }) {
-                    Text(if (state.isPlaying) "Pause" else "Play")
-                }
-                TextButton(onClick = { player.next() }) { Text("Next") }
-            }
         }
     }
 }

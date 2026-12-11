@@ -15,12 +15,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class QueueItem(val title: String, val artist: String?)
+
 data class PlayerState(
     val isPlaying: Boolean = false,
     val mediaStoreId: Long? = null,
     val title: String? = null,
     val artist: String? = null,
     val durationMs: Long = 0,
+    val queue: List<QueueItem> = emptyList(),
+    val queueIndex: Int = 0,
     val error: String? = null
 )
 
@@ -36,7 +40,8 @@ class PlayerController(context: Context) {
     private val queuedActions = mutableListOf<(MediaController) -> Unit>()
 
     private val playerListener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = publish(player)
+        override fun onEvents(player: Player, events: Player.Events) =
+            publish(player, events.contains(Player.EVENT_TIMELINE_CHANGED))
     }
 
     private val controllerListener = object : MediaController.Listener {
@@ -62,7 +67,7 @@ class PlayerController(context: Context) {
                 val ready = future.get()
                 controller = ready
                 ready.addListener(playerListener)
-                publish(ready)
+                publish(ready, queueChanged = true)
                 queuedActions.forEach { it(ready) }
             } catch (e: Exception) {
                 _state.value = PlayerState(error = "Could not start playback: ${e.message}")
@@ -100,7 +105,16 @@ class PlayerController(context: Context) {
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
 
-    /** Poll this for a seek bar (S07). */
+    /** Jumps to a position in the queue and plays it. */
+    fun skipTo(index: Int) = withController {
+        if (index in 0 until it.mediaItemCount) {
+            it.seekToDefaultPosition(index)
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()
+            it.play()
+        }
+    }
+
+    /** Poll this for a seek bar. */
     fun positionMs(): Long = controller?.currentPosition ?: 0
 
     private fun withController(action: (MediaController) -> Unit) {
@@ -113,8 +127,20 @@ class PlayerController(context: Context) {
         }
     }
 
-    private fun publish(player: Player) {
+    private fun publish(player: Player, queueChanged: Boolean) {
         val item = player.currentMediaItem
+        // Rebuilding the queue is only needed when it changes, not on every play or pause.
+        val queue = if (queueChanged) {
+            List(player.mediaItemCount) { index ->
+                val metadata = player.getMediaItemAt(index).mediaMetadata
+                QueueItem(
+                    title = metadata.title?.toString() ?: "Unknown title",
+                    artist = metadata.artist?.toString()
+                )
+            }
+        } else {
+            _state.value.queue
+        }
         _state.value = PlayerState(
             isPlaying = player.playWhenReady &&
                     player.playbackState != Player.STATE_ENDED &&
@@ -123,6 +149,8 @@ class PlayerController(context: Context) {
             title = player.mediaMetadata.title?.toString(),
             artist = player.mediaMetadata.artist?.toString(),
             durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: 0,
+            queue = queue,
+            queueIndex = player.currentMediaItemIndex,
             error = player.playerError?.errorCodeName
         )
     }
