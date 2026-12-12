@@ -1,6 +1,20 @@
-# Pulse: Project Handoff (updated Dec 12, 2026, S09 written and audited)
+# Pulse: Project Handoff (updated Dec 12, 2026, S10 written)
 
-## UPDATE (S09 written, Dec 11 chat)
+## UPDATE (S10 written, Dec 12 chat)
+- The user reports "everything works" for the S08+S09 code (commit `c2e7d9d`, now on GitHub). Individual S08 and S09 acceptance checks were not reported one by one.
+- S10 is written but **not yet built or run**.
+- S10 new files: `data/repo/PlaylistRepository.kt`, `ui/playlists/PlaylistsScreen.kt`, `ui/playlists/PlaylistDetailScreen.kt`.
+- S10 modified: `data/db/Daos.kt` (`PlaylistSummary`, new `PlaylistDao` queries), `data/db/AppContainer.kt`, `ui/nav/PulseNavHost.kt`, `HANDOFF.md`.
+- S10 behavior: create, rename, delete (with confirm). Add tracks from a search-and-tick picker inside the playlist. Drag the handle to reorder; the row menu also has Move up, Move down, Remove (fallback if drag misbehaves). Tap a track or Play to queue the playlist.
+- A track can be in a playlist only once `[ASSUMED]`.
+- S10 signatures: `AppContainer.playlistRepository`; `PlaylistRepository.playlists`, `entries(playlistId)`, `create(name)`, `rename`, `delete`, `addTracks(playlistId, trackIds)`, `remove(itemId)`, `reorder(itemIds)`; `PlaylistEntry(itemId, track)`; `PlaylistSummary(id, name, trackCount)`.
+- Schema unchanged (version 1). Only queries were added.
+- AI check: the new SQL was run on a stand-in SQLite schema. The Kotlin was not compiled. Drag reorder is the riskiest part.
+- S10 came to about 750 changed lines, over the 600-line rule.
+- S10 acceptance checks: (1) create, rename, delete a playlist. (2) Add 15 or more tracks. (3) Drag a row up and down, including the top row and past the screen edge; leave the tab and return, the order stays. (4) Tap a track: it plays and Next follows the playlist order. (5) Remove a track. (6) Swipe the app away, reopen: playlists are still there.
+- Next: build and test S10, then S11 (filters and bulk tagging).
+
+## Earlier: S09 (Dec 11)
 - S07 is committed and was tested on the phone (works well). **S08 was not tested by the user's choice** (small change). Remote `main` was still at `s07` when S09 was written, so S08 may not be on GitHub yet. `[OPEN]`
 - S09 is written but **not yet built or run**.
 - S09 new files: `data/repo/TagNames.kt` (pure Kotlin), `data/repo/TagRepository.kt`, `ui/library/TrackSheet.kt`.

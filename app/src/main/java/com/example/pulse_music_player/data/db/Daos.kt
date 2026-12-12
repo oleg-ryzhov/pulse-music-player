@@ -68,6 +68,13 @@ interface TagDao {
     suspend fun tagsForTrack(trackId: Long): List<Tag>
 }
 
+/** A playlist row with its track count, for the Playlists tab. */
+data class PlaylistSummary(
+    val id: Long,
+    val name: String,
+    val trackCount: Int
+)
+
 @Dao
 interface PlaylistDao {
     @Insert
@@ -96,6 +103,29 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY position")
     suspend fun itemsFor(playlistId: Long): List<PlaylistItem>
+
+    @Query(
+        "SELECT playlists.id AS id, playlists.name AS name, " +
+                "COUNT(playlist_items.id) AS trackCount FROM playlists " +
+                "LEFT JOIN playlist_items ON playlist_items.playlistId = playlists.id " +
+                "GROUP BY playlists.id ORDER BY playlists.createdAt, playlists.id"
+    )
+    fun observeSummaries(): Flow<List<PlaylistSummary>>
+
+    @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY position, id")
+    fun observeItems(playlistId: Long): Flow<List<PlaylistItem>>
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("UPDATE playlist_items SET position = :position WHERE id = :itemId")
+    suspend fun setPosition(itemId: Long, position: Int)
+
+    @Query("DELETE FROM playlist_items WHERE id = :itemId")
+    suspend fun deleteItemById(itemId: Long)
 }
 
 @Dao
