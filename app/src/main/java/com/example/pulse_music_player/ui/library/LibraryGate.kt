@@ -70,7 +70,12 @@ fun LibraryGate(modifier: Modifier = Modifier) {
     }
 
     if (granted) {
-        LibraryScreen(container.libraryRepository, container.playerController, modifier)
+        LibraryScreen(
+            container.libraryRepository,
+            container.tagRepository,
+            container.playerController,
+            modifier
+        )
         return
     }
 

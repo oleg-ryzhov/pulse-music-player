@@ -1,6 +1,7 @@
 package com.example.pulse_music_player.ui.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,12 +46,18 @@ import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.ScanState
+import com.example.pulse_music_player.data.repo.TagRepository
 import com.example.pulse_music_player.playback.PlayerController
 
-/** The library: search, sort, three layouts. Tapping a track queues the visible list. */
+/**
+ * The library: search, sort, three layouts. Tapping a track queues the visible list.
+ * Long-pressing a track opens its editor.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
     repository: LibraryRepository,
+    tagRepository: TagRepository,
     player: PlayerController,
     modifier: Modifier = Modifier
 ) {
@@ -57,10 +66,12 @@ fun LibraryScreen(
     val scanState by repository.scanState.collectAsState()
     val playerState by player.state.collectAsState()
     val focus = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
 
     var query by rememberSaveable { mutableStateOf("") }
     var sortIndex by rememberSaveable { mutableIntStateOf(0) }
     var viewIndex by rememberSaveable { mutableIntStateOf(0) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val sort = LibrarySort.entries[sortIndex]
     val view = LibraryView.entries[viewIndex]
 
@@ -157,6 +168,11 @@ fun LibraryScreen(
                 focus.clearFocus()
                 player.play(shown, index)
             }
+            val editAt: (Int) -> Unit = { index ->
+                focus.clearFocus()
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                editingId = shown[index].id
+            }
 
             if (shown.isEmpty()) {
                 Text(
@@ -181,7 +197,8 @@ fun LibraryScreen(
                         GridCell(
                             track = track,
                             current = track.mediaStoreId == playerState.mediaStoreId,
-                            onClick = { playAt(index) }
+                            onClick = { playAt(index) },
+                            onLongClick = { editAt(index) }
                         )
                     }
                 }
@@ -193,12 +210,23 @@ fun LibraryScreen(
                             track = track,
                             compact = view == LibraryView.COMPACT,
                             current = track.mediaStoreId == playerState.mediaStoreId,
-                            onClick = { playAt(index) }
+                            onClick = { playAt(index) },
+                            onLongClick = { editAt(index) }
                         )
                     }
                 }
             }
         }
+    }
+
+    // Reads the track from the live list, so it also survives rotation.
+    val editing = editingId?.let { id -> tracks?.firstOrNull { it.id == id } }
+    if (editing != null) {
+        TrackSheet(
+            track = editing,
+            tagRepository = tagRepository,
+            onDismiss = { editingId = null }
+        )
     }
 }
 
@@ -218,8 +246,15 @@ private fun statusText(state: ScanState, shown: Int?, total: Int?): String {
     return listOf(count, scan).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TrackRow(track: Track, compact: Boolean, current: Boolean, onClick: () -> Unit) {
+private fun TrackRow(
+    track: Track,
+    compact: Boolean,
+    current: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     val color =
         if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     val artist = track.artist ?: "Unknown artist"
@@ -228,7 +263,11 @@ private fun TrackRow(track: Track, compact: Boolean, current: Boolean, onClick: 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClickLabel = "Edit track",
+                    onLongClick = onLongClick
+                )
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -243,12 +282,18 @@ private fun TrackRow(track: Track, compact: Boolean, current: Boolean, onClick: 
         }
     } else {
         ListItem(
-            modifier = Modifier.clickable(onClick = onClick),
+            modifier = Modifier.combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = "Edit track",
+                onLongClick = onLongClick
+            ),
             headlineContent = {
                 Text(track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             supportingContent = {
-                Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Shows the energy once it has been set, so edits are visible in the list.
+                val energy = track.energy?.let { " · energy $it" } ?: ""
+                Text("$artist$energy", maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             trailingContent = { Text(formatDuration(track.durationMs)) }
         )
@@ -256,11 +301,22 @@ private fun TrackRow(track: Track, compact: Boolean, current: Boolean, onClick: 
 }
 
 /** Text only. Cover art is shown in the mini-player and Now Playing. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridCell(track: Track, current: Boolean, onClick: () -> Unit) {
+private fun GridCell(
+    track: Track,
+    current: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     Card(
-        onClick = onClick,
-        modifier = Modifier.padding(6.dp)
+        modifier = Modifier
+            .padding(6.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = "Edit track",
+                onLongClick = onLongClick
+            )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(

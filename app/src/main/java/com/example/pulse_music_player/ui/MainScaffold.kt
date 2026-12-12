@@ -1,5 +1,10 @@
 package com.example.pulse_music_player.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +43,23 @@ fun MainScaffold() {
 
     // Reconnect so the mini-player shows what is already playing.
     LaunchedEffect(Unit) { player.connect() }
+
+    // Android 13+ hides the playback notification until this is allowed. Ask once,
+    // the first time music plays, so the prompt makes sense to the user.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    var askedForNotifications by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(playerState.isPlaying) {
+        if (playerState.isPlaying && !askedForNotifications &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            askedForNotifications = true
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     // Now Playing is drawn on top, so the tabs keep their scroll and search.
     Box(modifier = Modifier.fillMaxSize()) {

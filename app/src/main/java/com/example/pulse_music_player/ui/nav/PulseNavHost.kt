@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.pulse_music_player.ui.PlaceholderScreen
 import com.example.pulse_music_player.ui.icons.PulseIcons
 import com.example.pulse_music_player.ui.library.LibraryGate
+import com.example.pulse_music_player.ui.settings.SettingsScreen
 
 enum class PulseTab(val label: String, val icon: ImageVector) {
     Library("Library", PulseIcons.Library),
@@ -28,7 +29,7 @@ fun PulseNavHost(
             PulseTab.Playlists ->
                 PlaceholderScreen("Playlists", "Playlists arrive in S10.", modifier)
             PulseTab.Events -> PlaceholderScreen("Events", "Events arrive in S17.", modifier)
-            PulseTab.Settings -> PlaceholderScreen("Settings", "Settings arrive later.", modifier)
+            PulseTab.Settings -> SettingsScreen(modifier)
         }
     }
 }

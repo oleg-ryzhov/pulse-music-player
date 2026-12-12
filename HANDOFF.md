@@ -1,13 +1,30 @@
-# Pulse: Project Handoff (updated Dec 11, 2026, S07 written)
+# Pulse: Project Handoff (updated Dec 12, 2026, S09 written and audited)
 
-## UPDATE (S07 written, Dec 11 chat)
-- S06 builds and runs on the phone (screenshots, Dec 11): 126 tracks, list, compact and grid views, tapping a track shows it as playing. Lock-screen controls and swipe-away playback not reported. `[OPEN]`
-- S07 is written but **not yet built or run**.
-- S07 new files: `ui/icons/PulseIcons.kt`, `ui/nowplaying/MiniPlayer.kt`, `ui/nowplaying/NowPlayingScreen.kt` (also holds `CoverArt`), `data/scan/TagText.kt`.
-- S07 modified: `ui/MainScaffold.kt`, `ui/nav/PulseNavHost.kt`, `ui/library/LibraryScreen.kt` (temporary `PlaybackBar` removed), `playback/PlayerController.kt`, `data/scan/MediaScanner.kt`, `HANDOFF.md`.
-- S07 signatures: `PlayerState.queue: List<QueueItem>`, `queueIndex`; `PlayerController.skipTo(index)`; `repairCyrillic(value)`; `PulseTab.icon`.
-- AI check: only `TagText.kt` was compiled and tested (plain JVM). Icon paths were rendered to an image. No Compose or Media3 code was compiled.
-- Next: build and test S07 on the phone, then S08 (playback hardening).
+## UPDATE (S09 written, Dec 11 chat)
+- S07 is committed and was tested on the phone (works well). **S08 was not tested by the user's choice** (small change). Remote `main` was still at `s07` when S09 was written, so S08 may not be on GitHub yet. `[OPEN]`
+- S09 is written but **not yet built or run**.
+- S09 new files: `data/repo/TagNames.kt` (pure Kotlin), `data/repo/TagRepository.kt`, `ui/library/TrackSheet.kt`.
+- S09 modified: `ui/library/LibraryScreen.kt`, `ui/library/LibraryGate.kt`, `data/db/AppContainer.kt` (file sits in `data/db/`, package stays `com.example.pulse_music_player`), `data/db/Daos.kt` (added `TagDao.deleteUnused()`), `HANDOFF.md`.
+- S09 behavior: **long-press** a track in any library view opens a bottom sheet with an energy slider (0 to 100, "Clear" resets to not set), tags, genre and BPM (30 to 300, or empty). Editing energy sets `energySource = USER`. Tags are stored lowercase with single spaces, max 30 characters. The list view shows "· energy N" once energy is set. Schema unchanged (version 1).
+- S09 signatures: `TagRepository.allTags`, `tagsFor(trackId)`, `save(trackId, TrackEdit, tagNames)`; `TrackEdit(energy, energySource, bpm, genre)`; `normalizeTag`, `parseTagInput`, `parseBpm`; `LibraryScreen(repository, tagRepository, player, modifier)`; `AppContainer.tagRepository`.
+- Known limits: (1) fixed in the audit: tags with no tracks are deleted on save (`deleteUnused`). (2) Clearing a genre makes the file's genre come back on the next rescan (the scanner keeps `old.genre ?: file.genre`). (3) Long-press is taken by the editor; S11 multi-select must pick another gesture or a select mode button. (4) The sheet is not available from Now Playing yet.
+- AI check: only `TagNames.kt` was compiled and tested (plain JVM: 8 tag and 10 BPM cases). The rest was not compiled.
+- Audit (Dec 12, no phone access): S07 to S09 code was checked against the real library sources on GitHub (Media3 main 1.11.1, Compose and DataStore from androidx main). These exist with the signatures used: `Player.Events.containsAny`, `setMediaItems(list, index, pos)`, `seekToDefaultPosition(index)`, `MediaSessionService.onTaskRemoved(Intent?)`, `ModalBottomSheet`, `rememberModalBottomSheetState(skipPartiallyExpanded)`, `Slider`, `FilledIconButton`, `combinedClickable`, `HapticFeedbackType.LongPress`, `addPathNodes(String)` with `ImageVector.Builder.addPath`, `preferencesDataStore`, `BackHandler`. `DataStore.edit` and the `*PreferencesKey` helpers (core module) were not in the checked source and are written from memory. Confirmed: a restored, unprepared queue exposes the current item's title (ExoPlayerImpl builds metadata from the current item), so the mini-player should show it. The project pins Media3 1.10.1 and the check used 1.11.1, so a small difference is possible.
+- Audit fixes: queue saves run in a scope that outlives the service (`QueueStore.saveAsync`), seeks while paused are saved (`EVENT_POSITION_DISCONTINUITY`), the track sheet no longer adds its own keyboard padding (ModalBottomSheet already does), screen readers announce "Edit track" for the long-press, unused tags are removed on save.
+- S09 acceptance checks: (1) long-press opens the sheet in List, Compact and Grid. (2) Set energy to 80, Save: the list row shows "energy 80", and sorting by Energy puts it first. (3) Add tags "chill, night drive": reopen, both are there as chips. (4) Another track's sheet suggests those tags. (5) BPM 20 shows an error and disables Save. (6) Rescan keeps energy, BPM and tags. (7) Rotate with the sheet open: it reopens on the same track.
+- Next: build and test S09 (and S08 if the user wants), then S10 (manual playlists).
+
+## Earlier: S08 (Dec 11)
+- S07 is committed (`s07`) and was built and run on the phone: the user reports it works well (mini-player, Now Playing, icons, app icon). Lock-screen controls and swipe-away playback not reported. `[OPEN]`
+- S08 is written but **not yet built or run**.
+- S08 new files: `playback/QueueRestore.kt` (pure Kotlin), `playback/QueueStore.kt` (DataStore, plus the shared `Track.toMediaItem()`), `ui/settings/SettingsScreen.kt`.
+- S08 modified: `playback/PlaybackService.kt`, `playback/PlayerController.kt` (private `toMediaItem` moved to `QueueStore.kt`), `ui/nav/PulseNavHost.kt`, `ui/MainScaffold.kt`, `HANDOFF.md`.
+- S08 behavior: the service saves the queue (ids, index, position) on queue and track changes, on play or pause, every 10 s while playing, and when the app is swiped away. When the service starts with an empty player it restores the queue **paused**. Deleted tracks are dropped. Notification permission (Android 13+) is asked once, the first time music plays. Settings tab shows battery-optimization help and buttons that open system settings.
+- S08 signatures: `SavedQueue`, `RestorePlan`, `planRestore(saved, known)`, `encodeIds`, `decodeIds`; `QueueStore.save(queue)`, `QueueStore.load()`; `Track.toMediaItem()`; `SettingsScreen(modifier)`.
+- Already covered by Media3 defaults, so there is no S08 code: headset button handling (MediaSession) and resume after calls (`handleAudioFocus = true`). These still need a real test.
+- AI check: only `QueueRestore.kt` was compiled and tested (8 restore cases, plain JVM). The rest was not compiled (no Android libraries available to the AI).
+- Unverified assumption: a paused, restored queue shows its title in the mini-player before play is pressed. If it shows "Nothing playing", tell the AI.
+- S08 acceptance checks: (1) play a track, swipe the app away, reopen: the track and position come back paused. (2) Force stop the app in system settings, reopen: same. (3) Unplug headphones: pauses. (4) Phone call: pauses, resumes after. (5) Headset play/pause button. (6) 30 minutes screen-off playback. (7) Notification prompt on first play (Android 13+).
 
 ## Earlier: S06 (Dec 11)
 - S06 files: new `ui/library/LibraryScreen.kt`, `ui/library/LibraryQuery.kt`; modified `ui/library/LibraryGate.kt` (permission gate only), `ui/nav/PulseNavHost.kt` (tabs keep their state), `HANDOFF.md`.

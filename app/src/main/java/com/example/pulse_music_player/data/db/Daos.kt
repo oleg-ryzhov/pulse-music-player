@@ -55,6 +55,10 @@ interface TagDao {
     @Delete
     suspend fun removeFromTrack(link: TrackTag)
 
+    /** Removes tags that no track uses any more, so they stop showing as suggestions. */
+    @Query("DELETE FROM tags WHERE id NOT IN (SELECT tagId FROM track_tags)")
+    suspend fun deleteUnused()
+
     @Query(
         "SELECT tags.* FROM tags " +
                 "INNER JOIN track_tags ON tags.id = track_tags.tagId " +
