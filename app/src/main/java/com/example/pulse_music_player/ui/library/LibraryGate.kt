@@ -73,6 +73,7 @@ fun LibraryGate(modifier: Modifier = Modifier) {
         LibraryScreen(
             container.libraryRepository,
             container.tagRepository,
+            container.playlistRepository,
             container.playerController,
             modifier
         )

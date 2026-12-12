@@ -56,20 +56,42 @@ class PlaylistRepository(private val database: PulseDatabase) {
 
     fun delete(playlistId: Long) = write { dao.deleteById(playlistId) }
 
-    /** Adds to the end, in the given order. A track already in the playlist is skipped. */
-    fun addTracks(playlistId: Long, trackIds: List<Long>) = write {
-        database.withTransaction {
-            if (dao.getById(playlistId) == null) return@withTransaction
-            val items = dao.itemsFor(playlistId)
-            val present = items.mapTo(HashSet()) { it.trackId }
-            var position = (items.maxOfOrNull { it.position } ?: -1) + 1
-            for (trackId in trackIds.distinct()) {
-                if (trackId in present || trackDao.getById(trackId) == null) continue
-                dao.insertItem(
-                    PlaylistItem(playlistId = playlistId, trackId = trackId, position = position++)
+    /** Makes a playlist that already holds these tracks. Both happen or neither does. */
+    fun createWithTracks(name: String, trackIds: List<Long>) {
+        val clean = cleanPlaylistName(name) ?: return
+        write {
+            database.withTransaction {
+                val id = dao.insert(
+                    Playlist(name = clean, createdAt = System.currentTimeMillis())
                 )
+                append(id, trackIds)
             }
         }
+    }
+
+    /**
+     * Adds to the end, in the given order. A track already in the playlist is skipped.
+     * onDone gets the number really added, on the main thread.
+     */
+    fun addTracks(playlistId: Long, trackIds: List<Long>, onDone: (Int) -> Unit = {}) {
+        write { onDone(database.withTransaction { append(playlistId, trackIds) }) }
+    }
+
+    /** Call inside a transaction. Returns how many tracks were added. */
+    private suspend fun append(playlistId: Long, trackIds: List<Long>): Int {
+        if (dao.getById(playlistId) == null) return 0
+        val items = dao.itemsFor(playlistId)
+        val present = items.mapTo(HashSet()) { it.trackId }
+        var position = (items.maxOfOrNull { it.position } ?: -1) + 1
+        var added = 0
+        for (trackId in trackIds.distinct()) {
+            if (trackId in present || trackDao.getById(trackId) == null) continue
+            dao.insertItem(
+                PlaylistItem(playlistId = playlistId, trackId = trackId, position = position++)
+            )
+            added++
+        }
+        return added
     }
 
     fun remove(itemId: Long) = write { dao.deleteItemById(itemId) }

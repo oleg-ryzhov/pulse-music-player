@@ -208,7 +208,11 @@ fun TrackSheet(
                                     energy = energy,
                                     energySource = energySource,
                                     bpm = bpm.value,
-                                    genre = genreText.trim().ifEmpty { null }
+                                    // "" means cleared by the user, so a rescan does not
+                                    // bring the file's genre back. Null means never set.
+                                    genre = genreText.trim().ifEmpty {
+                                        if (track.genre == null) null else ""
+                                    }
                                 ),
                                 tagNames = finalTags
                             )

@@ -97,9 +97,20 @@ class PlayerController(context: Context) {
         }
     }
 
-    fun next() = withController { it.seekToNext() }
+    fun next() = withController {
+        it.seekToNext()
+        recover(it)
+    }
 
-    fun previous() = withController { it.seekToPrevious() }
+    fun previous() = withController {
+        it.seekToPrevious()
+        recover(it)
+    }
+
+    /** After a playback error the player is stopped until it is prepared again. */
+    private fun recover(player: Player) {
+        if (player.playerError != null) player.prepare()
+    }
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
 

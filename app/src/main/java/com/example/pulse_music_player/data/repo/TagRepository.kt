@@ -6,6 +6,7 @@ import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.db.Tag
 import com.example.pulse_music_player.data.db.TrackTag
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** What the track sheet can change. Title, artist and album always come from the file. */
 data class TrackEdit(
@@ -21,6 +22,12 @@ class TagRepository(private val database: PulseDatabase) {
 
     /** Every tag that exists, for suggestions. */
     val allTags: Flow<List<Tag>> = tagDao.observeAll()
+
+    /** Track id to tag names. Tracks without tags are not in the map. */
+    val tagsByTrack: Flow<Map<Long, Set<String>>> =
+        tagDao.observeTrackTagNames().map { rows ->
+            rows.groupBy({ it.trackId }, { it.name }).mapValues { it.value.toSet() }
+        }
 
     suspend fun tagsFor(trackId: Long): List<Tag> = tagDao.tagsForTrack(trackId)
 

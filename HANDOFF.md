@@ -1,6 +1,31 @@
-# Pulse: Project Handoff (updated Dec 12, 2026, S10 written)
+# Pulse: Project Handoff (updated Dec 12, 2026, S11b written)
 
-## UPDATE (S10 written, Dec 12 chat)
+## UPDATE (S11b written, Dec 12 chat)
+- The user reports **S10 worked**. S11a is still untested, so S11a and S11b ship together.
+- S11b new file: `ui/library/BulkActions.kt` (`SelectionBar`, `AddToPlaylistDialog`).
+- S11b modified: `ui/library/LibraryScreen.kt`, `ui/library/LibraryGate.kt`, `data/repo/PlaylistRepository.kt`, `ui/library/TrackSheet.kt`, `playback/PlayerController.kt`, `HANDOFF.md`.
+- S11b behavior: "Select" enters select mode; tap or long-press ticks; "All" adds every track shown; "Add to…" picks a playlist or creates one. Tracks stay in the library. Duplicates are skipped. Cancel or Back leaves select mode.
+- Fixes found by code review (not reported by the user): (1) Next/Previous now restart playback after a playback error. (2) A cleared genre stays cleared after rescan (stored as ""; this closes S09 known limit 2).
+- New signatures: `PlaylistRepository.createWithTracks(name, trackIds)`; `addTracks(playlistId, trackIds, onDone)`; `LibraryScreen(repository, tagRepository, playlistRepository, player, modifier)`.
+- Schema unchanged (version 1).
+- AI check: `PlaylistRepository.kt` add/create logic compiled and tested with stand-in database classes. The UI and player changes were not compiled.
+- S11b acceptance checks: (1) Select 3 tracks in List, Compact and Grid. (2) Add them to an existing playlist. (3) Create a new playlist from a selection. (4) Add the same tracks again: "Added 0". (5) Change a filter while selecting: ticks are kept. (6) Back leaves select mode. (7) Clear a genre, Save, Rescan: it stays empty.
+- Still open from S11: **bulk tagging** (next, before C1 if there is time).
+
+## Earlier: S11a (Dec 12)
+- S11 was split (file and size limit): **S11a = filters** (written), **S11b = multi-select, bulk tag, bulk add to playlist** (next).
+- S11a is **not yet built or run**. S10 results have not been reported yet `[OPEN]`.
+- S11a new files: `ui/library/TrackQuery.kt` (pure Kotlin), `ui/library/FilterBar.kt`.
+- S11a modified: `ui/library/LibraryScreen.kt`, `data/db/Daos.kt` (`TrackTagName`, `TagDao.observeTrackTagNames()`), `data/repo/TagRepository.kt` (`tagsByTrack`), `HANDOFF.md`.
+- S11a behavior: chips for Genre, Energy, Tag, Untagged, plus Clear. Different kinds must all match; several genres or several tags match any one. Tags and Untagged exclude each other. Tapping a track queues the filtered list.
+- `[ASSUMED]`: energy bands are 0-33, 34-66, 67-100, and unset energy counts as 50 (so it shows under Mid).
+- S11a signatures: `EnergyRange`; `TrackFilter(genres, energy, tags, untagged)`; `genreKey`, `genresOf`; `List<Track>.applyFilter(filter, tagsByTrack)`; `FilterBar(filter, genres, tags, onChange)`; `TagRepository.tagsByTrack`.
+- S11b plan: a "Select" button enters select mode (long-press stays the track editor) `[ASSUMED]`.
+- Schema unchanged (version 1). One query added.
+- AI check: only `TrackQuery.kt` was compiled and tested (Kotlin 2.2.10, stand-in Track, 10 cases). The new SQL ran on a stand-in SQLite schema. The rest was not compiled.
+- S11a acceptance checks: (1) Genre: pick one, then two. (2) Set a track's energy to 80: it shows under High, not Mid. (3) Tag filter shows only tagged tracks; Untagged shows the rest. (4) Combine two filters with a search word. (5) Tap a filtered track: Next stays inside the filtered list. (6) Clear restores all. (7) Rotate or switch tabs: filters stay.
+
+## Earlier: S10 (Dec 12)
 - The user reports "everything works" for the S08+S09 code (commit `c2e7d9d`, now on GitHub). Individual S08 and S09 acceptance checks were not reported one by one.
 - S10 is written but **not yet built or run**.
 - S10 new files: `data/repo/PlaylistRepository.kt`, `ui/playlists/PlaylistsScreen.kt`, `ui/playlists/PlaylistDetailScreen.kt`.

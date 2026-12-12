@@ -38,6 +38,12 @@ interface TrackDao {
     suspend fun count(): Int
 }
 
+/** One tag on one track, for filtering the library. */
+data class TrackTagName(
+    val trackId: Long,
+    val name: String
+)
+
 @Dao
 interface TagDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -48,6 +54,12 @@ interface TagDao {
 
     @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<Tag>>
+
+    @Query(
+        "SELECT track_tags.trackId AS trackId, tags.name AS name FROM track_tags " +
+                "INNER JOIN tags ON tags.id = track_tags.tagId"
+    )
+    fun observeTrackTagNames(): Flow<List<TrackTagName>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addToTrack(link: TrackTag)
