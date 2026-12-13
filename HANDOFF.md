@@ -1,6 +1,29 @@
-# Pulse: Project Handoff (updated Dec 12, 2026, S11b written)
+# Pulse: Project Handoff (updated Dec 12, 2026, S13 written)
 
-## UPDATE (S11b written, Dec 12 chat)
+## UPDATE (S13 written, Dec 12 chat)
+- **S13 = event repository**, written ahead of the C1 checkpoint at the user's request. C1 is not done.
+- S13 new: `data/repo/EventRepository.kt`, `data/repo/EventRules.kt` (pure Kotlin). Modified: `data/db/AppContainer.kt`, `data/repo/LibraryRepository.kt` (polish), `HANDOFF.md`.
+- Signatures: `AppContainer.eventRepository`; `events`, `load(eventId)`, `create(name, durationMs, startAt, poolPlaylistId)`, `update(event)`, `delete(eventId)`, `saveCurve(eventId, points)`, `savePivot(pivot)`, `removePivot(eventId)`, `savePlan(eventId, items)`, `clearPlan(eventId)`; `EventDetails`; `EnergyPoint`; `cleanEventName`, `isValidDuration`, `defaultCurve`, `tidyCurve`, `isValidPivot`.
+- Behavior: changing duration, pool, curve or Pivot deletes the stored plan. `[ASSUMED]`: default curve ramps from 40 to 80; duration is 1 minute to 24 hours; the Pivot build-up may not start before the event.
+- Shortening an event keeps its curve points and Pivot as they were; S18, S19 and S15 must handle values past the end.
+- Polish: rescan now deletes tags left unused by removed tracks.
+- Schema unchanged (version 1). No new queries. From a read of the entities against Sections 6 and 8.2, no schema change looks necessary before C1.
+- AI check: `EventRules.kt` and `EventRepository.kt` compiled and tested on a plain JVM with stand-in database classes. `AppContainer.kt` and `LibraryRepository.kt` were not compiled. No screen uses the repository yet.
+- S13 acceptance checks: (1) The app builds and opens. (2) Playlists, tags and energy are still there. (3) Rescan works. (4) The existing `PulseDatabaseTest` passes (optional).
+- Next: C1 checkpoint (Dec 15), then S14.
+
+## UPDATE (S12 written, Dec 12 chat)
+- **S12 = bulk tagging**, the rest of S11. The session table has no S12 card; the user said to follow this file, which listed bulk tagging next.
+- S12 modified: `data/repo/TagRepository.kt`, `ui/library/BulkActions.kt`, `ui/library/LibraryScreen.kt`, `HANDOFF.md`. No new files.
+- Behavior: in select mode, "Tag…" adds typed or existing tags to every selected track. It only adds, it never removes (remove one track at a time in the track sheet). Select mode ends after adding. The selection bar now has two rows.
+- New signatures: `TagRepository.addTags(trackIds, tagNames, onDone)`; `BulkTagDialog(count, knownTags, onConfirm, onDismiss)`; `SelectionBar` gained `onTag`.
+- Schema unchanged (version 1). No new queries.
+- AI check: the `addTags` logic was compiled and tested (Kotlin 2.2.10, stand-in database classes, `Dispatchers.Unconfined` in the test copy). The two UI files got a syntax check only. The app was not built.
+- S12 acceptance checks: (1) Select 3 tracks, Tag…, type "chill, night", Add tags: "Tagged 3 of 3". (2) The tag filter shows them. (3) Add the same tags again: "Tagged 0 of 3". (4) Tick an existing tag chip for another track. (5) A track's earlier tags are still there. (6) Rotate with the dialog open: it stays.
+- Status of S11 build and tests: not reported to the AI `[OPEN]`.
+- Next: C1 checkpoint (Dec 15).
+
+## Earlier: S11b (Dec 12)
 - The user reports **S10 worked**. S11a is still untested, so S11a and S11b ship together.
 - S11b new file: `ui/library/BulkActions.kt` (`SelectionBar`, `AddToPlaylistDialog`).
 - S11b modified: `ui/library/LibraryScreen.kt`, `ui/library/LibraryGate.kt`, `data/repo/PlaylistRepository.kt`, `ui/library/TrackSheet.kt`, `playback/PlayerController.kt`, `HANDOFF.md`.
@@ -10,7 +33,7 @@
 - Schema unchanged (version 1).
 - AI check: `PlaylistRepository.kt` add/create logic compiled and tested with stand-in database classes. The UI and player changes were not compiled.
 - S11b acceptance checks: (1) Select 3 tracks in List, Compact and Grid. (2) Add them to an existing playlist. (3) Create a new playlist from a selection. (4) Add the same tracks again: "Added 0". (5) Change a filter while selecting: ticks are kept. (6) Back leaves select mode. (7) Clear a genre, Save, Rescan: it stays empty.
-- Still open from S11: **bulk tagging** (next, before C1 if there is time).
+- Still open from S11: bulk tagging (done in S12).
 
 ## Earlier: S11a (Dec 12)
 - S11 was split (file and size limit): **S11a = filters** (written), **S11b = multi-select, bulk tag, bulk add to playlist** (next).

@@ -96,6 +96,9 @@ class LibraryRepository(
                     }
                 }
             }
+
+            // Tags that only removed tracks used should not stay as suggestions.
+            if (removed > 0) database.tagDao().deleteUnused()
         }
 
         return ScanState.Done(added, updated, removed, System.currentTimeMillis() - start)

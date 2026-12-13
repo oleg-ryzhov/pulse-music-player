@@ -2,6 +2,7 @@ package com.example.pulse_music_player
 
 import android.content.Context
 import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.TagRepository
@@ -26,6 +27,8 @@ class AppContainer(context: Context) {
     val tagRepository: TagRepository by lazy { TagRepository(database) }
 
     val playlistRepository: PlaylistRepository by lazy { PlaylistRepository(database) }
+
+    val eventRepository: EventRepository by lazy { EventRepository(database) }
 
     val playerController: PlayerController by lazy { PlayerController(appContext) }
 }
