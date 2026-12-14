@@ -34,6 +34,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var saveJob: Job? = null
     private lateinit var queueStore: QueueStore
+    private var autoVolume: AutoVolume? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -92,6 +93,7 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(openApp)
             .build()
 
+        autoVolume = AutoVolume(this, player, scope).also { it.start() }
         restoreQueue(player)
     }
 
@@ -135,6 +137,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        autoVolume?.release()
+        autoVolume = null
         mediaSession?.run {
             player.release()
             release()

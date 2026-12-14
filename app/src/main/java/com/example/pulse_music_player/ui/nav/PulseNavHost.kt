@@ -6,7 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import com.example.pulse_music_player.PulseApp
-import com.example.pulse_music_player.ui.PlaceholderScreen
+import com.example.pulse_music_player.ui.events.EventsScreen
 import com.example.pulse_music_player.ui.icons.PulseIcons
 import com.example.pulse_music_player.ui.library.LibraryGate
 import com.example.pulse_music_player.ui.playlists.PlaylistsScreen
@@ -36,7 +36,11 @@ fun PulseNavHost(
                 container.playerController,
                 modifier
             )
-            PulseTab.Events -> PlaceholderScreen("Events", "Events arrive in S17.", modifier)
+            PulseTab.Events -> EventsScreen(
+                container.eventRepository,
+                container.playlistRepository,
+                modifier
+            )
             PulseTab.Settings -> SettingsScreen(modifier)
         }
     }

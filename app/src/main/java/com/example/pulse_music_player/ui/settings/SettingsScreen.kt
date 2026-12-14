@@ -5,66 +5,117 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.pulse_music_player.audio.AutoVolumeStore
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val store = remember { AutoVolumeStore(context) }
+    val enabled = remember { store.enabled }
+    val autoVolume by enabled.collectAsState(initial = false)
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
 
-        Text("Battery", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Some phones stop music when the screen is off, to save battery. " +
-                    "For reliable playback, and for events later, set Pulse to " +
-                    "\"Unrestricted\" or \"Don't optimize\" in the phone's battery settings. " +
-                    "The wording differs between phones."
-        )
-        Button(onClick = {
-            context.open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        }) { Text("Open battery optimization list") }
-        TextButton(onClick = {
-            context.open(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null)
-                )
+        Section("Sound") {
+            ListItem(
+                modifier = Modifier.toggleable(
+                    value = autoVolume,
+                    role = Role.Switch,
+                    onValueChange = { on -> scope.launch { store.setEnabled(on) } }
+                ),
+                headlineContent = { Text("Auto volume") },
+                supportingContent = { Text("Turns quiet songs up") },
+                trailingContent = { Switch(checked = autoVolume, onCheckedChange = null) },
+                colors = rowColors()
             )
-        }) { Text("Open Pulse app settings") }
+        }
 
-        Text("Notifications", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "The notification holds the lock-screen controls. If it is missing, " +
-                    "allow notifications for Pulse."
-        )
-        Button(onClick = {
-            context.open(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            )
-        }) { Text("Open notification settings") }
+        Section("Background playback") {
+            LinkRow("Battery optimization", "Set Pulse to unrestricted so music keeps playing") {
+                context.open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            HorizontalDivider()
+            LinkRow("Notifications", "Needed for lock-screen controls") {
+                context.open(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                )
+            }
+            HorizontalDivider()
+            LinkRow("App settings", "Permissions, storage and battery for Pulse") {
+                context.open(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null)
+                    )
+                )
+            }
+        }
     }
 }
+
+/** A titled card holding related rows. */
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+    )
+    Card(modifier = Modifier.fillMaxWidth(), content = content)
+}
+
+@Composable
+private fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        headlineContent = { Text(title) },
+        supportingContent = { Text(detail) },
+        trailingContent = { Text("›", style = MaterialTheme.typography.titleLarge) },
+        colors = rowColors()
+    )
+}
+
+/** Rows take the card's background instead of their own. */
+@Composable
+private fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** Some phones lack a settings screen. Do not crash if it is missing. */
 private fun Context.open(intent: Intent) {

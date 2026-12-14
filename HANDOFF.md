@@ -1,6 +1,72 @@
-# Pulse: Project Handoff (updated Dec 12, 2026, S13 written)
+# Pulse: Project Handoff (updated Dec 13, 2026, auto volume written, plan reviewed)
 
-## UPDATE (S13 written, Dec 12 chat)
+## UPDATE (Plan review, Dec 13 chat; no code changed)
+- `[DECIDED]` C1 playback check: the user is fairly sure it passed (19-song playlist, worked fine).
+- `[DECIDED]` Auto volume stays in v1.
+- `[DECIDED]` Pivot moves earlier. New order after a successful build: S16, S20, S21, S19, S22 + S22b, S23, then S18, S29.
+- `[DECIDED]` (left to the AI) Late join starts mid-track, at the point the clock says. Skip starts the next track and re-plans the rest; the Pivot stays on time and the skipped track is not reused.
+- `[DECIDED]` Everything wanted must be finished before New Year; the app gets little use afterwards, so the post-New-Year list may never be built.
+- `[OPEN]` Per-track graphs (volume, speed, effects) requested. AI proposal, not confirmed: volume graph only, as an optional extra if a full event with a Pivot works on the phone by Dec 27; drop speed and effects.
+- State of the code: GitHub `main` is at `310c522` (S13). S14, S15, S17 and auto volume are only in the zip and are NOT built or tested. Build them before any new session. Then continue in the order above.
+- `[OPEN]` "Regenerate": AI proposes treating energies within 5 as ties (S20).
+- `[OPEN]` Pivot sounds: AI proposes generating its own short clips as audio files.
+- Event playback is started by the user pressing Start with the app open (Android 17 background audio rule).
+
+## UPDATE (Auto volume and settings cleanup, Dec 13 chat)
+- Added at the user's request (swapped into v1). Untested on a phone, like S14, S15 and S17 `[OPEN]`.
+- New: `audio/Loudness.kt` (pure Kotlin), `audio/LoudnessAnalyzer.kt`, `audio/AutoVolumeStore.kt`, `playback/AutoVolume.kt`, test `audio/LoudnessTest.kt`. Modified: `playback/PlaybackService.kt`, `ui/settings/SettingsScreen.kt`, `HANDOFF.md`.
+- Behavior: Settings > Sound > Auto volume, off by default. Quiet songs are boosted with `LoudnessEnhancer`; loud songs are unchanged. The current and next song are measured in the background and the result is remembered (DataStore, not the database).
+- Loudness: 0.4 s windows, silence ignored, quietest 20% and loudest 10% dropped, at most the first 10 minutes. `[ASSUMED]`: target -14 dB RMS, max boost 10 dB.
+- The first time a song plays unmeasured (e.g. picked by hand), the boost fades in after a few seconds.
+- Events (S21) need no change: the effect follows whatever the player plays. Check the Pivot clips (S29) against the boost.
+- Schema unchanged (version 1).
+- AI check: 39 tests pass on a plain JVM. The new audio code type-checks against the Android 23 SDK plus stand-ins for Media3 and DataStore (`KEY_PCM_ENCODING`, API 24, is not in that SDK). Settings screen: stand-ins only. `PlaybackService.kt` not checked. No real build.
+- Acceptance checks: (1) Switch on, play a quiet song: it gets louder within a few seconds. (2) A loud song sounds the same. (3) Switch off: the quiet song drops back at once. (4) Next/Previous and screen-off playback work as before. (5) The switch stays on after restarting the app. (6) The three settings rows open the right screens.
+
+## Earlier: S14 to S17 review (Dec 13)
+- The user cannot test right now and asked for a review and polish. S14, S15 and S17 are untested on the phone `[OPEN]`.
+- Modified: `ui/events/EventTimes.kt`, `EventEditor.kt`, `EventsScreen.kt`, `EventTimesTest.kt`, `HANDOFF.md`. No change to `engine/*` or `PulseNavHost.kt`.
+- Changes: the date dialog scrolls (landscape); OK is disabled with no date; event times follow the phone's 12/24 hour setting (`formatEventStart(start, zone, is24Hour, locale)`); the name field says it is required.
+- AI check: 34 tests pass on a plain JVM. The two screens now type-check against hand-written stand-ins for Compose and Android. That is not a real build.
+- Known, not changed: rotating in the instant a new event is being saved could allow a second Save and a duplicate. See also the S15 known limits.
+
+## Earlier: S17 (Dec 13)
+- Remote still at `310c522`; S14 and S15 build results not reported. Paste S14 and S15 before S17.
+- **S17 = event list and editor.** C1 results still not reported `[OPEN]`.
+- S17 new: `ui/events/EventsScreen.kt`, `ui/events/EventEditor.kt`, `ui/events/EventTimes.kt` (pure Kotlin), test `ui/events/EventTimesTest.kt`. Modified: `ui/nav/PulseNavHost.kt`, `HANDOFF.md`. `ui/PlaceholderScreen.kt` is now unused.
+- Behavior: create, edit, delete (with confirm); name, start date and time (optional), length in hours and minutes, pool playlist. Nothing is stored until Save. Back or Cancel discards.
+- `[ASSUMED]`: a new event is 2 h long; picking a date alone sets 20:00; a past start time is allowed with a note.
+- Schema unchanged (version 1). No new queries.
+- AI check: `EventTimes.kt` compiled and tested (33 tests in total pass on a plain JVM). The screens were NOT compiled; the date and time picker signatures were checked against androidx sources on GitHub.
+- S17 acceptance checks: (1) Create an event for Dec 31 at 23:00, 2 h, with a playlist: the list shows exactly that. (2) Edit name, time and length, Save. (3) Cancel and Back discard. (4) Delete. (5) Rotate and switch tabs while editing: the fields stay. (6) Swipe the app away, reopen: events are still there.
+- Next: C1 checkpoint (Dec 15), then S18 (energy curve editor).
+
+## Earlier: S15 (Dec 13)
+- S14 was not on GitHub yet (remote at `310c522`), so S15 builds on the S14 files as delivered. Paste S14 first. S14 build result not reported.
+- **S15 = forward planner** (pure Kotlin, no Pivot). No app behavior changes; nothing calls it yet.
+- S15 new: `engine/EventPlanner.kt`, test `EventPlannerTest.kt`. Modified: `HANDOFF.md`.
+- Signatures: `PLAN_TOLERANCE_MS`; `planEvent(pool, curve, durationMs, seed)`; `Plan(tracks, warnings)`; `PlannedTrack(trackId, startOffsetMs, durationMs, energy)`; `PlanWarning`: `NoTracks`, `PoolTooSmall(coveredMs, eventMs)`, `ArtistRepeats(count)`.
+- `[ASSUMED]`: the last track is cut at the event end; no track is started for the last 5 seconds or less.
+- Known limits: (1) Selection is greedy, so a tight pool can end with an avoidable artist repeat (it is reported). (2) The seed only decides ties, so "regenerate" (S20) changes nothing when no two tracks are equally close. Decide in S20 whether near-equal energies should count as ties.
+- S20/S21 notes: map `PlannedTrack` to `PlanItem`; S21 should fade the cut last track.
+- Schema unchanged (version 1).
+- AI check: compiled with Kotlin 2.2.10 (warnings as errors), all 26 engine tests passed on a plain JVM. Not run through Gradle.
+- S15 acceptance checks: (1) `./gradlew testDebugUnitTest` is green. (2) The app still builds and opens.
+- Next: C1 checkpoint (Dec 15; C1 results not reported), then S17 (event list and editor).
+
+## Earlier: S14 (Dec 13)
+- The user reports **everything works on the phone** (code up to S13, commit `310c522`). Individual acceptance checks, including the C1 checks, were not reported one by one.
+- **S14 = planning helpers** (pure Kotlin). No app behavior changes; nothing calls this code yet.
+- S14 new: `engine/Curve.kt`, `engine/Selection.kt`, and under `app/src/test/java/.../engine/`: `CurveTest.kt`, `SelectionTest.kt`. Modified: `HANDOFF.md`.
+- Signatures: `UNKNOWN_ENERGY`; `energyAt(curve, offsetMs)`; `Candidate(trackId, artist, energy, durationMs)`; `Candidate.effectiveEnergy`; `Selection(candidate, repeatsArtist)`; `sameArtist(first, second)`; `selectClosest(pool, targetEnergy, random, usedIds, previousArtist)`.
+- Behavior: the curve is linear between points and flat outside them. Artist spacing (no back to back) wins over energy closeness, and is dropped only when nothing else is left (`repeatsArtist = true`). Tracks with no length are skipped.
+- S15 notes: map `Track` to `Candidate`; pass one `Random(seed)` through the whole plan; `engine` uses `EnergyPoint` from `data/repo/EventRules.kt`.
+- Schema unchanged (version 1).
+- AI check: compiled with Kotlin 2.2.10 (warnings as errors) and all 17 tests passed on a plain JVM with JUnit 4.13.2. Not run through Gradle or Android Studio.
+- S14 acceptance checks: (1) `./gradlew testDebugUnitTest` is green. (2) The app still builds and opens.
+- Next: C1 checkpoint (Dec 15; checks in Section 10), then S15 (forward planner).
+
+## Earlier: S13 (Dec 12)
 - **S13 = event repository**, written ahead of the C1 checkpoint at the user's request. C1 is not done.
 - S13 new: `data/repo/EventRepository.kt`, `data/repo/EventRules.kt` (pure Kotlin). Modified: `data/db/AppContainer.kt`, `data/repo/LibraryRepository.kt` (polish), `HANDOFF.md`.
 - Signatures: `AppContainer.eventRepository`; `events`, `load(eventId)`, `create(name, durationMs, startAt, poolPlaylistId)`, `update(event)`, `delete(eventId)`, `saveCurve(eventId, points)`, `savePivot(pivot)`, `removePivot(eventId)`, `savePlan(eventId, items)`, `clearPlan(eventId)`; `EventDetails`; `EnergyPoint`; `cleanEventName`, `isValidDuration`, `defaultCurve`, `tidyCurve`, `isValidPivot`.
