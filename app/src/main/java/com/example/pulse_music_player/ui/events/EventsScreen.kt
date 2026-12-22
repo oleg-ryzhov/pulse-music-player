@@ -60,6 +60,7 @@ fun EventsScreen(
                 event = editing,
                 playlists = pools,
                 repository = repository,
+                playlistRepository = playlistRepository,
                 onClose = { editingId = null },
                 modifier = modifier
             )

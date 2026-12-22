@@ -28,6 +28,7 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,11 +41,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.Event
 import com.example.pulse_music_player.data.db.PlaylistSummary
+import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.MAX_EVENT_NAME
+import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.cleanEventName
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val DEFAULT_LENGTH_MS = 2 * 60 * 60_000L
@@ -56,6 +60,7 @@ fun EventEditor(
     event: Event?,
     playlists: List<PlaylistSummary>,
     repository: EventRepository,
+    playlistRepository: PlaylistRepository,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,6 +75,15 @@ fun EventEditor(
     var poolMenu by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    // The curve as text: null until loaded. Edits stay here until Save.
+    var curveText by rememberSaveable { mutableStateOf<String?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var editingCurve by rememberSaveable { mutableStateOf(false) }
+    // The Pivot as text: null until loaded, empty when the event has none. Edits stay here until Save.
+    var pivotText by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingPivot by rememberSaveable { mutableStateOf(false) }
+    // The tracks of the chosen playlist: null while loading or when there is no playlist.
+    var poolTracks by remember { mutableStateOf<List<Track>?>(null) }
     val scope = rememberCoroutineScope()
     val zone = ZoneId.systemDefault()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
@@ -77,16 +91,48 @@ fun EventEditor(
     val duration = parseEventLength(hours, minutes)
     val pool = playlists.firstOrNull { it.id == poolId }
 
-    BackHandler(onBack = onClose)
+    LaunchedEffect(event?.id) {
+        if (event != null && (curveText == null || pivotText == null)) {
+            val details = repository.load(event.id)
+            if (details != null) {
+                if (curveText == null) curveText = encodeCurve(details.curve)
+                if (pivotText == null) pivotText = details.pivot?.let { encodePivot(it) } ?: ""
+            } else {
+                loadFailed = true
+            }
+        }
+    }
+
+    LaunchedEffect(poolId) {
+        poolTracks = null
+        val id = poolId
+        if (id != null) {
+            poolTracks = playlistRepository.entries(id).first().map { it.track }
+        }
+    }
+
+    val curveBeingEdited = curveText
+    val pivotState = pivotText
+    val pivot = if (event != null && !pivotState.isNullOrEmpty()) decodePivot(pivotState, event.id) else null
+    val pivotProblemText =
+        if (pivot != null && duration != null) pivotProblem(pivot.atOffsetMs, pivot.buildUpMs, duration) else null
+    // Until the curve and Pivot are loaded, Save would skip them, so it waits (unless loading failed).
+    val loadSettled = event == null || (curveText != null && pivotText != null) || loadFailed
+    val showingCurveEditor = editingCurve && curveBeingEdited != null && duration != null
+
+    // While the curve editor is open, Back closes it instead of this screen.
+    BackHandler(enabled = !showingCurveEditor, onBack = onClose)
 
     fun save() {
         val newDuration = duration ?: return
+        val editedCurve = curveText
+        val editedPivot = pivotText
         saving = true
         scope.launch {
             val saved = if (event == null) {
                 repository.create(name, newDuration, startAt, poolId) != null
             } else {
-                repository.update(
+                val updated = repository.update(
                     event.copy(
                         name = name,
                         startAt = startAt,
@@ -94,10 +140,42 @@ fun EventEditor(
                         poolPlaylistId = poolId
                     )
                 )
+                // The curve is fitted to the new length, so a shortened event loses no end point.
+                updated &&
+                    (
+                        editedCurve == null ||
+                            repository.saveCurve(
+                                event.id,
+                                normalizeCurve(decodeCurve(editedCurve), newDuration)
+                            )
+                        ) &&
+                    when {
+                        editedPivot == null -> true
+                        editedPivot.isEmpty() -> {
+                            repository.removePivot(event.id)
+                            true
+                        }
+                        else -> decodePivot(editedPivot, event.id)
+                            ?.let { repository.savePivot(it) } ?: false
+                    }
             }
             saving = false
             if (saved) onClose() else failed = true
         }
+    }
+
+    if (showingCurveEditor && curveBeingEdited != null && duration != null) {
+        CurveEditor(
+            initial = decodeCurve(curveBeingEdited),
+            durationMs = duration,
+            onDone = {
+                curveText = encodeCurve(it)
+                editingCurve = false
+            },
+            onCancel = { editingCurve = false },
+            modifier = modifier
+        )
+        return
     }
 
     Column(
@@ -186,6 +264,53 @@ fun EventEditor(
             }
         }
 
+        Text("Energy curve", style = MaterialTheme.typography.titleSmall)
+        when {
+            event == null ->
+                Text("Save the event first, then open it again to shape its energy curve.")
+            curveBeingEdited == null ->
+                Text(if (loadFailed) "Could not load the curve." else "Loading the curve…")
+            duration == null -> Text("Fix the length to see the curve.")
+            else -> {
+                val shown = remember(curveBeingEdited, duration) {
+                    normalizeCurve(decodeCurve(curveBeingEdited), duration)
+                }
+                CurveView(shown, duration)
+                OutlinedButton(onClick = { editingCurve = true }) { Text("Edit curve") }
+            }
+        }
+
+        Text("Pivot", style = MaterialTheme.typography.titleSmall)
+        when {
+            event == null ->
+                Text("Save the event first, then open it again to set a Pivot.")
+            pivotState == null ->
+                Text(if (loadFailed) "Could not load the Pivot." else "Loading the Pivot…")
+            else -> {
+                if (pivot == null) {
+                    Text("No Pivot.")
+                } else {
+                    val clock = startAt?.let { formatEventStart(it + pivot.atOffsetMs, zone, is24Hour) }
+                    val dropTitle = poolTracks?.firstOrNull { it.id == pivot.dropTrackId }?.title
+                    Text(pivotSummary(pivot, clock, dropTitle))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { editingPivot = true }, enabled = duration != null) {
+                        Text(if (pivot == null) "Set Pivot" else "Edit Pivot")
+                    }
+                    if (pivot != null) {
+                        TextButton(onClick = { pivotText = "" }) { Text("Remove") }
+                    }
+                }
+                if (pivotProblemText != null) {
+                    Text(
+                        "$pivotProblemText Edit or remove the Pivot to save.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+
         if (failed) {
             Text("Could not save the event.", color = MaterialTheme.colorScheme.error)
         }
@@ -193,10 +318,27 @@ fun EventEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { save() },
-                enabled = !saving && cleanEventName(name) != null && duration != null
+                enabled = !saving && cleanEventName(name) != null && duration != null &&
+                    pivotProblemText == null && loadSettled
             ) { Text("Save") }
             TextButton(onClick = onClose) { Text("Cancel") }
         }
+    }
+
+    if (editingPivot && event != null && duration != null && pivotState != null) {
+        PivotSheet(
+            initial = pivot,
+            eventId = event.id,
+            startAt = startAt,
+            durationMs = duration,
+            hasPlaylist = pool != null,
+            poolTracks = poolTracks,
+            onSave = {
+                pivotText = encodePivot(it)
+                editingPivot = false
+            },
+            onDismiss = { editingPivot = false }
+        )
     }
 
     if (pickingDate) {
