@@ -46,6 +46,7 @@ import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.MAX_EVENT_NAME
 import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.cleanEventName
+import com.example.pulse_music_player.data.repo.defaultCurve
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
@@ -308,7 +309,7 @@ fun EventEditor(
         }
 
         val canSave = !saving && cleanEventName(name) != null && duration != null &&
-            pivotProblemText == null && loadSettled
+                pivotProblemText == null && loadSettled
         Button(
             onClick = { save(preview = true) },
             enabled = canSave && pool != null
