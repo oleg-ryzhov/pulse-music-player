@@ -74,7 +74,8 @@ fun MainScaffold() {
                             showNowPlaying = true
                         },
                         onPlayPause = { player.togglePlayPause() },
-                        onNext = { player.next() }
+                        onNext = { player.next() },
+                        onPrevious = { player.previous() }
                     )
                     NavigationBar {
                         tabs.forEachIndexed { index, tab ->

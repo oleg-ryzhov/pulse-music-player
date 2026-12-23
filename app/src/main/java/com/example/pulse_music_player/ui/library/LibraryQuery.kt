@@ -3,10 +3,14 @@ package com.example.pulse_music_player.ui.library
 import com.example.pulse_music_player.data.db.Track
 import java.text.Collator
 
+/** The tag behind the favourite button. */
+const val FAVORITE_TAG = "favorite"
+
 enum class LibrarySort(val label: String) {
     TITLE("Title"),
     ARTIST("Artist"),
-    ENERGY("Energy")
+    ENERGY("Energy"),
+    NEWEST("Newest")
 }
 
 enum class LibraryView(val label: String) {
@@ -46,6 +50,8 @@ fun List<Track>.search(query: String, sort: LibrarySort): List<Track> {
             }
         }.then(byTitle)
         LibrarySort.ENERGY -> compareByDescending<Track> { it.energy ?: 50 }.then(byTitle)
+        // The phone numbers files as it finds them, so higher usually means newer.
+        LibrarySort.NEWEST -> compareByDescending<Track> { it.mediaStoreId }
     }
     return matches.sortedWith(order)
 }

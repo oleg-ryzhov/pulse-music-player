@@ -1,5 +1,6 @@
 package com.example.pulse_music_player.ui.playlists
 
+import com.example.pulse_music_player.data.repo.TagRepository
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import com.example.pulse_music_player.playback.PlayerController
 fun PlaylistsScreen(
     repository: PlaylistRepository,
     library: LibraryRepository,
+    tagRepository: TagRepository,
     player: PlayerController,
     modifier: Modifier = Modifier
 ) {
@@ -57,6 +59,7 @@ fun PlaylistsScreen(
             playlist = open,
             repository = repository,
             library = library,
+            tagRepository = tagRepository,
             player = player,
             onBack = { openId = null },
             modifier = modifier

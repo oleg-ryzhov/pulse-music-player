@@ -43,16 +43,20 @@ fun planEvent(
     pool: List<Candidate>,
     curve: List<EnergyPoint>,
     durationMs: Long,
-    seed: Int
+    seed: Int,
+    tolerance: Int = 0,
+    startMs: Long = 0,
+    alreadyUsed: Set<Long> = emptySet(),
+    artistBefore: String? = null
 ): Plan {
     if (pool.none { it.durationMs > 0 }) return Plan(emptyList(), listOf(PlanWarning.NoTracks))
 
     val random = Random(seed)
     val tracks = mutableListOf<PlannedTrack>()
-    val usedIds = mutableSetOf<Long>()
-    var previousArtist: String? = null
+    val usedIds = alreadyUsed.toMutableSet()
+    var previousArtist: String? = artistBefore
     var repeats = 0
-    var time = 0L
+    var time = startMs
 
     while (durationMs - time > PLAN_TOLERANCE_MS) {
         val selection = selectClosest(
@@ -60,7 +64,8 @@ fun planEvent(
             targetEnergy = energyAt(curve, time),
             random = random,
             usedIds = usedIds,
-            previousArtist = previousArtist
+            previousArtist = previousArtist,
+            tolerance = tolerance
         ) ?: break
         val next = selection.candidate
         val length = minOf(next.durationMs, durationMs - time)

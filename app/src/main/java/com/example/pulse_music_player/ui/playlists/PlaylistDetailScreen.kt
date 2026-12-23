@@ -1,5 +1,13 @@
 package com.example.pulse_music_player.ui.playlists
 
+import com.example.pulse_music_player.ui.swipeActions
+import com.example.pulse_music_player.ui.library.MenuAction
+import com.example.pulse_music_player.ui.library.TrackMenu
+import com.example.pulse_music_player.ui.library.TrackDialogs
+import com.example.pulse_music_player.ui.library.SelectionBar
+import com.example.pulse_music_player.data.repo.TagRepository
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -16,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -61,6 +67,7 @@ fun PlaylistDetailScreen(
     playlist: PlaylistSummary,
     repository: PlaylistRepository,
     library: LibraryRepository,
+    tagRepository: TagRepository,
     player: PlayerController,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -69,6 +76,20 @@ fun PlaylistDetailScreen(
     val entries by flow.collectAsState(initial = null)
     val playerState by player.state.collectAsState()
     var adding by rememberSaveable { mutableStateOf(false) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf(LongArray(0)) }
+    var addIds by rememberSaveable { mutableStateOf<LongArray?>(null) }
+    var tagging by rememberSaveable { mutableStateOf(false) }
+    var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    fun toggle(id: Long) {
+        selected = if (id in selected) selected.filter { it != id }.toLongArray() else selected + id
+    }
+
+    fun stopSelecting() {
+        selecting = false
+        selected = LongArray(0)
+    }
 
     val listState = rememberLazyListState()
     // The order on screen. It changes during a drag and is saved when the finger lifts.
@@ -108,6 +129,9 @@ fun PlaylistDetailScreen(
     }
 
     BackHandler(onBack = onBack)
+    BackHandler(enabled = selecting) { stopSelecting() }
+
+    fun selectedTracks() = order.map { it.track }.filter { it.id in selected }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -146,6 +170,37 @@ fun PlaylistDetailScreen(
             ) { Text("Play") }
         }
 
+        if (!selecting && order.isNotEmpty()) {
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(onClick = { player.play(order.map { it.track }, 0) }) { Text("Play") }
+                TextButton(onClick = { player.playShuffled(order.map { it.track }) }) {
+                    Text("Shuffle")
+                }
+            }
+        }
+
+        if (selecting) {
+            SelectionBar(
+                count = selected.size,
+                onSelectAll = { selected = order.map { it.track.id }.toLongArray() },
+                onPlayNext = {
+                    player.playNext(selectedTracks())
+                    stopSelecting()
+                },
+                onQueue = {
+                    player.addToQueue(selectedTracks())
+                    stopSelecting()
+                },
+                onAdd = { addIds = selected },
+                onTag = { tagging = true },
+                onCancel = { stopSelecting() },
+                onRemove = {
+                    order.filter { it.track.id in selected }.forEach { repository.remove(it.itemId) }
+                    stopSelecting()
+                }
+            )
+        }
+
         if (entries?.isEmpty() == true) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
@@ -165,7 +220,19 @@ fun PlaylistDetailScreen(
                         dragged = dragged,
                         canMoveUp = index > 0,
                         canMoveDown = index < order.lastIndex,
-                        onClick = { player.play(order.map { it.track }, index) },
+                        selected = if (selecting) entry.track.id in selected else null,
+                        onClick = {
+                            if (selecting) toggle(entry.track.id)
+                            else player.play(order.map { it.track }, index)
+                        },
+                        onLongClick = {
+                            selecting = true
+                            toggle(entry.track.id)
+                        },
+                        onPlayNext = { player.playNext(listOf(entry.track)) },
+                        onQueue = { player.addToQueue(listOf(entry.track)) },
+                        onAddTo = { addIds = longArrayOf(entry.track.id) },
+                        onDetails = { detailsId = entry.track.id },
                         onMove = { step ->
                             val target = index + step
                             if (target in order.indices) {
@@ -193,6 +260,24 @@ fun PlaylistDetailScreen(
             }
         }
     }
+
+    TrackDialogs(
+        addIds = addIds,
+        tagIds = if (tagging) selected else null,
+        details = detailsId?.let { id -> order.firstOrNull { it.track.id == id }?.track },
+        playlistRepository = repository,
+        tagRepository = tagRepository,
+        onAddClosed = { done ->
+            addIds = null
+            if (done) stopSelecting()
+        },
+        onTagClosed = { done ->
+            tagging = false
+            if (done) stopSelecting()
+        },
+        // The list reloads from the database, so edits show at once.
+        onDetailsClosed = { detailsId = null }
+    )
 }
 
 /** Drag-to-reorder for a LazyColumn whose items are exactly the entries in [order]. */
@@ -276,6 +361,7 @@ private class DragReorder(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryRow(
     track: Track,
@@ -283,29 +369,47 @@ private fun EntryRow(
     dragged: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    selected: Boolean?,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onPlayNext: () -> Unit,
+    onQueue: () -> Unit,
+    onAddTo: () -> Unit,
+    onDetails: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
     handle: Modifier,
     modifier: Modifier = Modifier
 ) {
-    var menu by remember { mutableStateOf(false) }
     val color =
         if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
-    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = if (dragged) 6.dp else 0.dp) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .swipeActions(track.id, onRight = if (selected == null) onPlayNext else null),
+        tonalElevation = if (dragged) 6.dp else 0.dp
+    ) {
         Row(
-            modifier = Modifier.clickable(onClick = onClick),
+            modifier = Modifier.combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = "Select",
+                onLongClick = onLongClick
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "≡",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = handle
-                    .semantics { contentDescription = "Drag to reorder" }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
+            if (selected != null) {
+                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(16.dp))
+            } else {
+                Text(
+                    text = "≡",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = handle
+                        .semantics { contentDescription = "Drag to reorder" }
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = "${track.artist ?: "Unknown artist"} · " +
@@ -315,35 +419,18 @@ private fun EntryRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Box {
-                TextButton(onClick = { menu = true }) {
-                    Text("⋮", style = MaterialTheme.typography.titleLarge)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Move up") },
-                        enabled = canMoveUp,
-                        onClick = {
-                            menu = false
-                            onMove(-1)
-                        }
+            if (selected == null) {
+                TrackMenu(
+                    listOf(
+                        MenuAction("Play next", run = onPlayNext),
+                        MenuAction("Add to queue", run = onQueue),
+                        MenuAction("Add to playlist…", run = onAddTo),
+                        MenuAction("Track details", run = onDetails),
+                        MenuAction("Move up", canMoveUp) { onMove(-1) },
+                        MenuAction("Move down", canMoveDown) { onMove(1) },
+                        MenuAction("Remove from playlist", run = onRemove)
                     )
-                    DropdownMenuItem(
-                        text = { Text("Move down") },
-                        enabled = canMoveDown,
-                        onClick = {
-                            menu = false
-                            onMove(1)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Remove from playlist") },
-                        onClick = {
-                            menu = false
-                            onRemove()
-                        }
-                    )
-                }
+                )
             }
         }
     }

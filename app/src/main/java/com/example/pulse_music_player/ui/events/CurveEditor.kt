@@ -1,5 +1,7 @@
 package com.example.pulse_music_player.ui.events
 
+import kotlin.math.abs
+import com.example.pulse_music_player.data.db.Pivot
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -43,8 +45,11 @@ private const val ENERGY_NUDGE = 5
 @Composable
 fun CurveEditor(
     initial: List<EnergyPoint>,
+    initialPivot: Pivot?,
+    eventId: Long,
     durationMs: Long,
-    onDone: (List<EnergyPoint>) -> Unit,
+    pivotSheet: @Composable (Pivot?, (Pivot) -> Unit, () -> Unit) -> Unit,
+    onDone: (List<EnergyPoint>, Pivot?) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -52,6 +57,11 @@ fun CurveEditor(
     var text by rememberSaveable { mutableStateOf(encodeCurve(normalizeCurve(initial, durationMs))) }
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    // Empty text means no Pivot.
+    var pivotText by rememberSaveable { mutableStateOf(initialPivot?.let { encodePivot(it) } ?: "") }
+    var editingPivot by rememberSaveable { mutableStateOf(false) }
+    val pivot = remember(pivotText) { decodePivot(pivotText, eventId) }
+    val latestPivot by rememberUpdatedState(pivot)
 
     val points = remember(text) { decodeCurve(text) }
     // The gesture code below keeps running while the curve changes, so it reads the latest curve here.
@@ -73,7 +83,8 @@ fun CurveEditor(
         Text("Energy curve", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Up means more energetic music. Tap the graph to add a point, tap a point to select it, " +
-                "drag it to move it.",
+                "drag it to move it. Drag the Pivot line to move the big moment; the shaded " +
+                "part is its build-up.",
             style = MaterialTheme.typography.bodyMedium
         )
 
@@ -120,6 +131,8 @@ fun CurveEditor(
                     val pad = CurveInset.toPx()
                     val radius = HitRadius.toPx()
                     var dragging: Int? = null
+                    // Set while the Pivot line is dragged: the Pivot as it was at the start.
+                    var movingPivot: Pivot? = null
                     detectDragGestures(
                         onDragStart = { start ->
                             dragging = nearestPoint(
@@ -134,11 +147,25 @@ fun CurveEditor(
                                 selected = it
                                 note = null
                             }
+                            movingPivot = latestPivot?.takeIf {
+                                dragging == null && abs(
+                                    start.x - pad -
+                                        xForOffset(it.atOffsetMs, durationMs, size.width - 2 * pad)
+                                ) <= radius
+                            }
                         },
-                        onDragEnd = { dragging = null },
-                        onDragCancel = { dragging = null },
+                        onDragEnd = { dragging = null; movingPivot = null },
+                        onDragCancel = { dragging = null; movingPivot = null },
                         onDrag = { change, _ ->
                             val index = dragging
+                            movingPivot?.let {
+                                val offset = offsetForX(
+                                    change.position.x - pad, durationMs, size.width - 2 * pad
+                                )
+                                pivotText = encodePivot(
+                                    movePivot(it, offset, durationMs, it.buildUpMs)
+                                )
+                            }
                             if (index != null) {
                                 val width = size.width - 2 * pad
                                 val height = size.height - 2 * pad
@@ -156,9 +183,25 @@ fun CurveEditor(
                     )
                 }
         ) {
-            drawCurve(points, durationMs, colors, selected = current, showPoints = true)
+            drawCurve(
+                points, durationMs, colors, selected = current, showPoints = true, pivot = pivot
+            )
         }
         CurveTimeAxis(durationMs)
+
+        if (pivot == null) {
+            OutlinedButton(onClick = { editingPivot = true }) { Text("Add Pivot") }
+        } else {
+            Text(
+                "Pivot at ${formatOffset(pivot.atOffsetMs)} · " +
+                    "build-up ${formatOffset(pivot.buildUpMs)}",
+                style = MaterialTheme.typography.titleSmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { editingPivot = true }) { Text("Pivot settings") }
+                TextButton(onClick = { pivotText = "" }) { Text("Remove Pivot") }
+            }
+        }
 
         if (current != null) {
             val point = points[current]
@@ -226,8 +269,23 @@ fun CurveEditor(
         note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onDone(points) }) { Text("Done") }
+            Button(
+                onClick = { onDone(points, pivot) },
+                enabled = pivot == null ||
+                    pivotProblem(pivot.atOffsetMs, pivot.buildUpMs, durationMs) == null
+            ) { Text("Done") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
+    }
+
+    if (editingPivot) {
+        pivotSheet(
+            pivot,
+            {
+                pivotText = encodePivot(it)
+                editingPivot = false
+            },
+            { editingPivot = false }
+        )
     }
 }

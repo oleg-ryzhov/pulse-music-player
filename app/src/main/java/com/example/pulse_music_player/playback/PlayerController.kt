@@ -1,5 +1,11 @@
 package com.example.pulse_music_player.playback
 
+import android.os.Looper
+import android.os.Handler
+import android.widget.Toast
+import android.provider.MediaStore
+import android.content.ContentUris
+import androidx.media3.common.MediaItem
 import android.content.ComponentName
 import android.content.Context
 import androidx.core.content.ContextCompat
@@ -13,7 +19,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class QueueItem(val title: String, val artist: String?)
+data class QueueItem(
+    val title: String,
+    val artist: String?,
+    val mediaStoreId: Long? = null
+)
 
 data class PlayerState(
     val isPlaying: Boolean = false,
@@ -23,6 +33,9 @@ data class PlayerState(
     val durationMs: Long = 0,
     val queue: List<QueueItem> = emptyList(),
     val queueIndex: Int = 0,
+    val shuffled: Boolean = false,
+    /** One of the Player.REPEAT_MODE_ values. */
+    val repeatMode: Int = 0,
     val error: String? = null
 )
 
@@ -75,14 +88,173 @@ class PlayerController(context: Context) {
     }
 
     /** Replaces the queue with these tracks and starts at startIndex. */
-    fun play(tracks: List<Track>, startIndex: Int = 0) {
-        if (startIndex !in tracks.indices) return
+    /** Set while an event plays. Other music would break its timing, so it is refused. */
+    var eventRunning = false
+
+    private fun refusedForEvent(): Boolean {
+        if (eventRunning) {
+            Toast.makeText(
+                appContext, "An event is playing. Stop it in Events first.", Toast.LENGTH_SHORT
+            ).show()
+        }
+        return eventRunning
+    }
+
+    fun play(tracks: List<Track>, startIndex: Int = 0) = play(tracks, startIndex, order = null)
+
+    /** [order] is the unshuffled order when [tracks] were shuffled. */
+    private fun play(tracks: List<Track>, startIndex: Int, order: List<String>?) {
+        if (startIndex !in tracks.indices || refusedForEvent()) return
         val items = tracks.map { it.toMediaItem() }
         withController {
+            unshuffled = order
             it.setMediaItems(items, startIndex, C.TIME_UNSET)
             it.prepare()
             it.play()
         }
+    }
+
+    /** Plays these right after the current track. Starts them when nothing is queued. */
+    fun playNext(tracks: List<Track>) = insert(tracks, afterCurrent = true)
+
+    /** Adds these to the end of the queue. Starts them when nothing is queued. */
+    fun addToQueue(tracks: List<Track>) = insert(tracks, afterCurrent = false)
+
+    private fun insert(tracks: List<Track>, afterCurrent: Boolean) {
+        if (tracks.isEmpty() || refusedForEvent()) return
+        val items = tracks.map { it.toMediaItem() }
+        withController {
+            if (it.mediaItemCount == 0) {
+                it.setMediaItems(items, 0, C.TIME_UNSET)
+                it.prepare()
+                it.play()
+            } else {
+                val at = if (afterCurrent) it.currentMediaItemIndex + 1 else it.mediaItemCount
+                it.addMediaItems(at, items)
+            }
+        }
+    }
+
+    /** Plays each track for the given length only, starting at [index] and [positionMs]. */
+    fun playClipped(items: List<Pair<Track, Long>>, index: Int, positionMs: Long) {
+        val media = items.map { (track, lengthMs) ->
+            val item = track.toMediaItem()
+            if (lengthMs >= track.durationMs) item
+            else item.buildUpon()
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setEndPositionMs(lengthMs).build()
+                )
+                .build()
+        }
+        withController {
+            it.repeatMode = Player.REPEAT_MODE_OFF
+            it.shuffleModeEnabled = false
+            unshuffled = null
+            it.setMediaItems(media, index, positionMs)
+            it.prepare()
+            it.play()
+        }
+    }
+
+    /** What the player is doing right now, or null before it is connected. */
+    fun snapshot(): Snapshot? = controller?.let { player ->
+        Snapshot(
+            ids = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId },
+            index = player.currentMediaItemIndex,
+            positionMs = player.currentPosition,
+            playing = player.isPlaying,
+            paused = !player.playWhenReady
+        )
+    }
+
+    class Snapshot(
+        val ids: List<String>,
+        val index: Int,
+        val positionMs: Long,
+        val playing: Boolean,
+        val paused: Boolean
+    )
+
+    fun seekToSpot(index: Int, positionMs: Long) = withController { it.seekTo(index, positionMs) }
+
+    fun setVolume(volume: Float) = withController { it.volume = volume }
+
+    fun pause() = withController { it.pause() }
+
+    // The queue's order from before shuffling, as media ids. Null while not shuffled.
+    private var unshuffled: List<String>? = null
+
+    /**
+     * Shuffles by reordering the queue itself, so the queue screen shows the real order
+     * and "Play next" still means next.
+     */
+    fun toggleShuffle() = withController { player ->
+        if (player.mediaItemCount == 0) return@withController
+        val from = player.currentMediaItemIndex + 1
+        val upcoming = (from until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        val before = unshuffled
+        val wanted = if (before == null) {
+            unshuffled = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
+            upcoming.shuffled()
+        } else {
+            unshuffled = null
+            val rank = before.withIndex().associate { it.value to it.index }
+            upcoming.sortedBy { rank[it.mediaId] ?: Int.MAX_VALUE }
+        }
+        // A controller's items carry no file address, so it is put back.
+        val items = wanted.map { item ->
+            val uri = ContentUris.withAppendedId(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, item.mediaId.toLong()
+            )
+            item.buildUpon().setUri(uri).build()
+        }
+        player.replaceMediaItems(from, player.mediaItemCount, items)
+        publish(player, queueChanged = true)
+    }
+
+    fun playShuffled(tracks: List<Track>) =
+        play(tracks.shuffled(), 0, order = tracks.map { it.mediaStoreId.toString() })
+
+    /** Off, then the whole queue, then one track. */
+    fun cycleRepeat() = withController {
+        it.repeatMode = when (it.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun moveInQueue(from: Int, to: Int) = withController {
+        if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount) {
+            it.moveMediaItem(from, to)
+        }
+    }
+
+    fun removeFromQueue(index: Int) = withController {
+        if (index in 0 until it.mediaItemCount) it.removeMediaItem(index)
+    }
+
+    fun clearUpcoming() = withController {
+        val from = it.currentMediaItemIndex + 1
+        if (from < it.mediaItemCount) it.removeMediaItems(from, it.mediaItemCount)
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val _sleepAt = MutableStateFlow<Long?>(null)
+
+    /** The wall-clock time the sleep timer pauses the music, or null when it is off. */
+    val sleepAt: StateFlow<Long?> = _sleepAt.asStateFlow()
+
+    private val sleep = Runnable {
+        _sleepAt.value = null
+        if (!eventRunning) pause()
+    }
+
+    /** Pauses after [minutes]. Null turns the timer off. */
+    fun setSleepTimer(minutes: Int?) {
+        handler.removeCallbacks(sleep)
+        _sleepAt.value = minutes?.let { System.currentTimeMillis() + it * 60_000L }
+        if (minutes != null) handler.postDelayed(sleep, minutes * 60_000L)
     }
 
     fun togglePlayPause() = withController {
@@ -143,6 +315,7 @@ class PlayerController(context: Context) {
             List(player.mediaItemCount) { index ->
                 val metadata = player.getMediaItemAt(index).mediaMetadata
                 QueueItem(
+                    mediaStoreId = player.getMediaItemAt(index).mediaId.toLongOrNull(),
                     title = metadata.title?.toString() ?: "Unknown title",
                     artist = metadata.artist?.toString()
                 )
@@ -160,6 +333,8 @@ class PlayerController(context: Context) {
             durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: 0,
             queue = queue,
             queueIndex = player.currentMediaItemIndex,
+            shuffled = unshuffled != null,
+            repeatMode = player.repeatMode,
             error = player.playerError?.errorCodeName
         )
     }

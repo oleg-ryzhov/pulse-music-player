@@ -1,0 +1,36 @@
+package com.example.pulse_music_player.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlanCheckTest {
+    private val rows = listOf(PlanRow("Kino", 0, 100_000), PlanRow("kino", 100_000, 100_000))
+
+    @Test
+    fun reportsShortPlanAndRepeats() {
+        assertEquals(
+            listOf(PlanWarning.PoolTooSmall(200_000, 300_000), PlanWarning.ArtistRepeats(1)),
+            checkPlan(rows, 300_000)
+        )
+        assertEquals(listOf(PlanWarning.NoTracks), checkPlan(emptyList(), 300_000))
+    }
+
+    @Test
+    fun planStopsFittingWhenATrackLeavesOrAHoleAppears() {
+        assertTrue(planStillFits(listOf(1, 2), rows, setOf(1, 2, 3)))
+        assertFalse(planStillFits(listOf(1, 2), rows, setOf(1)))
+        assertFalse(planStillFits(listOf(2), rows.drop(1), setOf(1, 2)))
+    }
+
+    @Test
+    fun toleranceLetsNearEnergiesShareASlot() {
+        val pool = listOf(Candidate(1, null, 50, 60_000), Candidate(2, null, 54, 60_000))
+        val curve = emptyList<com.example.pulse_music_player.data.repo.EnergyPoint>()
+        val firsts = (0..50).map {
+            planEvent(pool, curve, 60_000, it, tolerance = 5).tracks.first().trackId
+        }
+        assertEquals(setOf(1L, 2L), firsts.toSet())
+    }
+}

@@ -1,5 +1,7 @@
 package com.example.pulse_music_player.ui.events
 
+import com.example.pulse_music_player.PulseApp
+import androidx.compose.foundation.layout.Row
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -45,13 +47,28 @@ fun EventsScreen(
     val events by repository.events.collectAsState(initial = null)
     val playlists by playlistRepository.playlists.collectAsState(initial = null)
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var previewId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
+    val container = (LocalContext.current.applicationContext as PulseApp).container
+    val live by container.eventConductor.state.collectAsState()
     val zone = ZoneId.systemDefault()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
 
     val loaded = events ?: return
     val pools = playlists ?: return
+
+    val previewing = loaded.firstOrNull { it.id == previewId }
+    if (previewing != null) {
+        PlanPreview(
+            event = previewing,
+            repository = repository,
+            playlistRepository = playlistRepository,
+            onClose = { previewId = null },
+            modifier = modifier
+        )
+        return
+    }
 
     val editing = loaded.firstOrNull { it.id == editingId }
     if (editingId == NEW_EVENT || editing != null) {
@@ -62,6 +79,10 @@ fun EventsScreen(
                 repository = repository,
                 playlistRepository = playlistRepository,
                 onClose = { editingId = null },
+                onPreview = {
+                    editingId = null
+                    previewId = it
+                },
                 modifier = modifier
             )
         }
@@ -94,7 +115,14 @@ fun EventsScreen(
                             Text("$time\n${formatEventLength(event.durationMs)} · $pool")
                         },
                         trailingContent = {
-                            TextButton(onClick = { deletingId = event.id }) { Text("Delete") }
+                            Row {
+                                if (live?.eventId == event.id) {
+                                    Button(onClick = { previewId = event.id }) { Text("Live") }
+                                } else if (event.poolPlaylistId != null) {
+                                    TextButton(onClick = { previewId = event.id }) { Text("Play") }
+                                }
+                                TextButton(onClick = { deletingId = event.id }) { Text("Delete") }
+                            }
                         }
                     )
                 }
@@ -109,6 +137,10 @@ fun EventsScreen(
             text = { Text("\"${event.name}\" will be removed. The playlist and music stay.") },
             confirmButton = {
                 TextButton(onClick = {
+                    if (live?.eventId == event.id) {
+                        container.eventConductor.stop()
+                        container.playerController.pause()
+                    }
                     scope.launch { repository.delete(event.id) }
                     deletingId = null
                 }) { Text("Delete") }

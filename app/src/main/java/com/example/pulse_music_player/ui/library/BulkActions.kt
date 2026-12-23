@@ -1,5 +1,6 @@
 package com.example.pulse_music_player.ui.library
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,24 +25,33 @@ import com.example.pulse_music_player.data.db.PlaylistSummary
 import com.example.pulse_music_player.data.repo.MAX_PLAYLIST_NAME
 import com.example.pulse_music_player.data.repo.cleanPlaylistName
 
-/** Shown above the list while tracks are being selected. */
+/** Shown above the list while tracks are being selected. [onRemove] only inside a playlist. */
 @Composable
 fun SelectionBar(
     count: Int,
     onSelectAll: () -> Unit,
+    onPlayNext: () -> Unit,
+    onQueue: () -> Unit,
     onAdd: () -> Unit,
-    onCancel: () -> Unit
+    onTag: () -> Unit,
+    onCancel: () -> Unit,
+    onRemove: (() -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("$count selected", modifier = Modifier.weight(1f))
-        TextButton(onClick = onSelectAll) { Text("All") }
-        TextButton(onClick = onAdd, enabled = count > 0) { Text("Add to…") }
-        TextButton(onClick = onCancel) { Text("Cancel") }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$count selected", modifier = Modifier.weight(1f))
+            TextButton(onClick = onSelectAll) { Text("All") }
+            TextButton(onClick = onCancel) { Text("Cancel") }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            TextButton(onClick = onPlayNext, enabled = count > 0) { Text("Play next") }
+            TextButton(onClick = onQueue, enabled = count > 0) { Text("Queue") }
+            TextButton(onClick = onAdd, enabled = count > 0) { Text("Add to…") }
+            TextButton(onClick = onTag, enabled = count > 0) { Text("Tag…") }
+            if (onRemove != null) {
+                TextButton(onClick = onRemove, enabled = count > 0) { Text("Remove") }
+            }
+        }
     }
 }
 

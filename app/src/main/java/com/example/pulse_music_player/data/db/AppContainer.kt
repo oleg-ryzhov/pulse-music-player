@@ -1,5 +1,6 @@
 package com.example.pulse_music_player
 
+import com.example.pulse_music_player.playback.EventConductor
 import android.content.Context
 import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.repo.EventRepository
@@ -31,4 +32,6 @@ class AppContainer(context: Context) {
     val eventRepository: EventRepository by lazy { EventRepository(database) }
 
     val playerController: PlayerController by lazy { PlayerController(appContext) }
+
+    val eventConductor: EventConductor by lazy { EventConductor(playerController) }
 }

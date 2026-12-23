@@ -1,6 +1,14 @@
 package com.example.pulse_music_player.ui.library
 
-import android.widget.Toast
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.pulse_music_player.ui.swipeActions
+import com.example.pulse_music_player.ui.nowplaying.CoverArt
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -40,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
@@ -56,10 +63,9 @@ import com.example.pulse_music_player.playback.PlayerController
 
 /**
  * The library: search, sort, filters, three layouts. Tapping a track queues the visible list.
- * Long-pressing a track opens its editor. In select mode, tapping ticks tracks so they
- * can be added to a playlist together.
+ * Long-pressing a track starts selecting. Each row has a menu with its actions.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     repository: LibraryRepository,
@@ -74,12 +80,13 @@ fun LibraryScreen(
     val tagsByTrack by tagRepository.tagsByTrack.collectAsState(initial = null)
     val allTags by tagRepository.allTags.collectAsState(initial = emptyList())
     val playerState by player.state.collectAsState()
+    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
-    val context = LocalContext.current.applicationContext
-    val playlists by playlistRepository.playlists.collectAsState(initial = emptyList())
 
     var query by rememberSaveable { mutableStateOf("") }
+    // 0 songs, 1 albums, 2 artists.
+    var section by rememberSaveable { mutableIntStateOf(0) }
     var sortIndex by rememberSaveable { mutableIntStateOf(0) }
     var viewIndex by rememberSaveable { mutableIntStateOf(0) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -124,14 +131,10 @@ fun LibraryScreen(
         choosingPlaylist = false
     }
 
-    fun addSelected(playlistId: Long, name: String) {
-        val ids = selected.toList()
-        playlistRepository.addTracks(playlistId, ids) { added ->
-            Toast.makeText(
-                context, "Added $added of ${ids.size} to $name", Toast.LENGTH_SHORT
-            ).show()
-        }
-        stopSelecting()
+    var tagging by rememberSaveable { mutableStateOf(false) }
+    fun selectedTracks(): List<Track> {
+        val byId = tracks.orEmpty().associateBy { it.id }
+        return selected.toList().mapNotNull { byId[it] }
     }
 
     BackHandler(enabled = selecting) { stopSelecting() }
@@ -151,6 +154,19 @@ fun LibraryScreen(
     val genres = remember(tracks) { genresOf(tracks.orEmpty()) }
 
     Column(modifier = modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = section) {
+            listOf("Songs", "Albums", "Artists").forEachIndexed { index, label ->
+                Tab(
+                    selected = section == index,
+                    onClick = {
+                        stopSelecting()
+                        section = index
+                    },
+                    text = { Text(label) }
+                )
+            }
+        }
+
         OutlinedTextField(
             value = query,
             onValueChange = {
@@ -176,6 +192,35 @@ fun LibraryScreen(
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() })
         )
 
+        val menuFor: (Track) -> List<MenuAction> = { track ->
+                listOf(
+                MenuAction("Play next") { player.playNext(listOf(track)) },
+                MenuAction("Add to queue") { player.addToQueue(listOf(track)) },
+                MenuAction("Add to playlist…") {
+                    selected = longArrayOf(track.id)
+                    choosingPlaylist = true
+                },
+                MenuAction(
+                    if (FAVORITE_TAG in tagsByTrack?.get(track.id).orEmpty()) "Remove from favorites"
+                    else "Add to favorites"
+                ) {
+                    val on = FAVORITE_TAG !in tagsByTrack?.get(track.id).orEmpty()
+                    scope.launch { tagRepository.setTag(track.id, FAVORITE_TAG, on) }
+                },
+                MenuAction("Track details") { editingId = track.id }
+            )
+        }
+
+        if (section != 0) {
+            GroupsView(
+                tracks = tracks.orEmpty(),
+                albums = section == 1,
+                query = query,
+                player = player,
+                menuFor = menuFor,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -184,6 +229,17 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            FilterChip(
+                selected = FAVORITE_TAG in filterTags,
+                onClick = {
+                    filterTags = ArrayList(
+                        if (FAVORITE_TAG in filterTags) filterTags - FAVORITE_TAG
+                        else filterTags + FAVORITE_TAG
+                    )
+                    scrollToTop()
+                },
+                label = { Text("★ Favorites") }
+            )
             LibrarySort.entries.forEach { option ->
                 FilterChip(
                     selected = option == sort,
@@ -193,9 +249,6 @@ fun LibraryScreen(
                     },
                     label = { Text(option.label) }
                 )
-            }
-            TextButton(onClick = { viewIndex = (viewIndex + 1) % LibraryView.entries.size }) {
-                Text("View: ${view.label}")
             }
         }
 
@@ -224,16 +277,27 @@ fun LibraryScreen(
                 modifier = Modifier.weight(1f)
             )
             TextButton(
-                onClick = {
-                    focus.clearFocus()
-                    selecting = true
-                },
-                enabled = !selecting && !visible.isNullOrEmpty()
-            ) { Text("Select") }
+                onClick = { player.play(visible.orEmpty(), 0) },
+                enabled = !visible.isNullOrEmpty()
+            ) { Text("Play") }
             TextButton(
-                onClick = { repository.rescan() },
-                enabled = scanState != ScanState.Scanning
-            ) { Text("Rescan") }
+                onClick = { player.playShuffled(visible.orEmpty()) },
+                enabled = !visible.isNullOrEmpty()
+            ) { Text("Shuffle") }
+            TrackMenu(
+                listOf(
+                    MenuAction("Select songs", !selecting && !visible.isNullOrEmpty()) {
+                        focus.clearFocus()
+                        selecting = true
+                    },
+                    MenuAction("View: ${view.label}") {
+                        viewIndex = (viewIndex + 1) % LibraryView.entries.size
+                    },
+                    MenuAction("Rescan phone", scanState != ScanState.Scanning) {
+                        repository.rescan()
+                    }
+                )
+            )
         }
 
         if (selecting) {
@@ -244,9 +308,21 @@ fun LibraryScreen(
                     val more = visible.orEmpty().map { it.id }.filter { it !in selectedSet }
                     selected += more.toLongArray()
                 },
+                onPlayNext = {
+                    player.playNext(selectedTracks())
+                    stopSelecting()
+                },
+                onQueue = {
+                    player.addToQueue(selectedTracks())
+                    stopSelecting()
+                },
                 onAdd = {
                     focus.clearFocus()
                     choosingPlaylist = true
+                },
+                onTag = {
+                    focus.clearFocus()
+                    tagging = true
                 },
                 onCancel = { stopSelecting() }
             )
@@ -269,11 +345,8 @@ fun LibraryScreen(
             val holdAt: (Int) -> Unit = { index ->
                 focus.clearFocus()
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                if (selecting) {
-                    toggle(shown[index].id)
-                } else {
-                    editingId = shown[index].id
-                }
+                selecting = true
+                toggle(shown[index].id)
             }
             // Null outside select mode, so no checkbox is drawn.
             val tick: (Track) -> Boolean? = { if (selecting) it.id in selectedSet else null }
@@ -300,6 +373,7 @@ fun LibraryScreen(
                         val track = shown[index]
                         GridCell(
                             track = track,
+                            menu = if (selecting) null else menuFor(track),
                             current = track.mediaStoreId == playerState.mediaStoreId,
                             selected = tick(track),
                             onClick = { tapAt(index) },
@@ -313,41 +387,47 @@ fun LibraryScreen(
                         val track = shown[index]
                         TrackRow(
                             track = track,
+                            menu = if (selecting) null else menuFor(track),
                             compact = view == LibraryView.COMPACT,
                             current = track.mediaStoreId == playerState.mediaStoreId,
                             selected = tick(track),
                             onClick = { tapAt(index) },
-                            onLongClick = { holdAt(index) }
+                            onLongClick = { holdAt(index) },
+                            modifier = Modifier.swipeActions(
+                                track.id,
+                                onRight = if (selecting) null else {
+                                    {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        player.playNext(listOf(track))
+                                    }
+                                }
+                            )
                         )
                     }
                 }
             }
         }
+        }
     }
 
     // Reads the track from the live list, so it also survives rotation.
-    val editing = editingId?.let { id -> tracks?.firstOrNull { it.id == id } }
-    if (editing != null) {
-        TrackSheet(
-            track = editing,
-            tagRepository = tagRepository,
-            onDismiss = { editingId = null }
-        )
-    }
-
-    if (choosingPlaylist) {
-        AddToPlaylistDialog(
-            playlists = playlists,
-            onPick = { addSelected(it.id, it.name) },
-            onCreate = { name ->
-                val ids = selected.toList()
-                playlistRepository.createWithTracks(name, ids)
-                Toast.makeText(context, "Playlist created", Toast.LENGTH_SHORT).show()
-                stopSelecting()
-            },
-            onDismiss = { choosingPlaylist = false }
-        )
-    }
+    TrackDialogs(
+        addIds = if (choosingPlaylist) selected else null,
+        tagIds = if (tagging) selected else null,
+        details = editingId?.let { id -> tracks?.firstOrNull { it.id == id } },
+        playlistRepository = playlistRepository,
+        tagRepository = tagRepository,
+        onAddClosed = { done ->
+            choosingPlaylist = false
+            // A single track from a row menu was never in select mode.
+            if (done || !selecting) stopSelecting()
+        },
+        onTagClosed = { done ->
+            tagging = false
+            if (done) stopSelecting()
+        },
+        onDetailsClosed = { editingId = null }
+    )
 }
 
 private fun statusText(state: ScanState, shown: Int?, total: Int?): String {
@@ -370,20 +450,22 @@ private fun statusText(state: ScanState, shown: Int?, total: Int?): String {
 @Composable
 private fun TrackRow(
     track: Track,
+    menu: List<MenuAction>?,
     compact: Boolean,
     current: Boolean,
     selected: Boolean?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val holdLabel = if (selected == null) "Edit track" else "Select"
+    val holdLabel = if (selected == null) "Select" else "Select"
     val color =
         if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     val artist = track.artist ?: "Unknown artist"
 
     if (compact) {
         Row(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .combinedClickable(
                     onClick = onClick,
@@ -402,16 +484,21 @@ private fun TrackRow(
                 modifier = Modifier.weight(1f)
             )
             Text(formatDuration(track.durationMs), color = color)
+            if (menu != null) TrackMenu(menu)
         }
     } else {
         ListItem(
-            modifier = Modifier.combinedClickable(
+            modifier = modifier.combinedClickable(
                 onClick = onClick,
                 onLongClickLabel = holdLabel,
                 onLongClick = onLongClick
             ),
-            leadingContent = if (selected == null) null else {
-                { Checkbox(checked = selected, onCheckedChange = null) }
+            leadingContent = {
+                if (selected == null) {
+                    CoverArt(track.mediaStoreId, Modifier.size(48.dp), maxPx = 160)
+                } else {
+                    Checkbox(checked = selected, onCheckedChange = null)
+                }
             },
             headlineContent = {
                 Text(track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -421,16 +508,21 @@ private fun TrackRow(
                 val energy = track.energy?.let { " · energy $it" } ?: ""
                 Text("$artist$energy", maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            trailingContent = { Text(formatDuration(track.durationMs)) }
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(formatDuration(track.durationMs))
+                    if (menu != null) TrackMenu(menu)
+                }
+            }
         )
     }
 }
 
-/** Text only. Cover art is shown in the mini-player and Now Playing. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridCell(
     track: Track,
+    menu: List<MenuAction>?,
     current: Boolean,
     selected: Boolean?,
     onClick: () -> Unit,
@@ -441,12 +533,13 @@ private fun GridCell(
             .padding(6.dp)
             .combinedClickable(
                 onClick = onClick,
-                onLongClickLabel = if (selected == null) "Edit track" else "Select",
+                onLongClickLabel = if (selected == null) "Select" else "Select",
                 onLongClick = onLongClick
             )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             if (selected != null) Checkbox(checked = selected, onCheckedChange = null)
+            CoverArt(track.mediaStoreId, Modifier.fillMaxWidth().aspectRatio(1f), maxPx = 320)
             Text(
                 text = track.title,
                 color = if (current) {
@@ -464,7 +557,14 @@ private fun GridCell(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    formatDuration(track.durationMs),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
+                if (menu != null) TrackMenu(menu)
+            }
         }
     }
 }

@@ -171,3 +171,22 @@ fun decodePivot(text: String, eventId: Long): Pivot? {
     val dropOffset = if (bits[4] == "-") null else (bits[4].toLongOrNull() ?: return null)
     return Pivot(eventId, at, buildUp, style, track, dropOffset)
 }
+
+/**
+ * The Pivot after being dragged to [offsetMs]. It snaps like a curve point and stays inside
+ * the event. [wantedBuildUpMs] is the build-up before the drag; it shrinks only while there
+ * is not enough time before the Pivot.
+ */
+fun movePivot(pivot: Pivot, offsetMs: Long, durationMs: Long, wantedBuildUpMs: Long): Pivot {
+    val step = curveStepMs(durationMs)
+    val last = (durationMs - 1) / step * step
+    val at = ((offsetMs + step / 2).floorDiv(step) * step).coerceIn(0, last)
+    return pivot.copy(atOffsetMs = at, buildUpMs = minOf(wantedBuildUpMs, at))
+}
+
+/** How high the build-up climbs before the Pivot. A hard drop holds back, so the jump is felt. */
+fun peakFor(style: PivotStyle): Int = when (style) {
+    PivotStyle.HARD_DROP -> 75
+    PivotStyle.SMOOTH_RISE -> 95
+    PivotStyle.COUNTDOWN -> 90
+}

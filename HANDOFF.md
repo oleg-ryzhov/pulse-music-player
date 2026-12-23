@@ -1,4 +1,37 @@
-# Pulse: Project Handoff (updated Dec 19, 2026, S19 written, bug review)
+# Pulse: Project Handoff (updated Dec 23, 2026, everyday player features)
+
+## UPDATE (Dec 23)
+- User: by Dec 24 the app must work as a very good everyday music player; events are secondary.
+- Added: favorites (the tag "favorite"; button in Now Playing, menu item, library chip), sleep timer, "Newest" sort (by MediaStore id, approximate).
+- Priority now: get the first Android build and fix its errors. No new features before that.
+
+## UPDATE (Dec 23, code review)
+- Fixed: play/queue actions are refused while an event runs (`PlayerController.eventRunning`); events list has Play / Live buttons; buffering no longer shows as paused; shuffle on an empty queue guarded; shuffle flag set with the new queue.
+- Still nothing compiled for Android. The user has not pushed since s19.
+
+## UPDATE (Dec 23, controls and UX; the user asked for patterns from real apps, not YouTube Music)
+- Swipe a song right = play next (Apple Music). Swipe cover or mini player = change track, swipe cover down = close (Poweramp). Queue screen: drag, swipe, clear, save as playlist (Musicolet). Songs / Albums / Artists tabs. Play and Shuffle buttons. Shuffle and repeat in Now Playing. Cover art in lists (cached).
+- Shuffle reorders the real queue (`PlayerController.toggleShuffle`), so "Play next" stays next.
+- Shuffle, repeat and queue editing are hidden or locked while an event runs.
+- Known limits: queue drag does not auto-scroll; shuffle state is forgotten if the app is killed; albums with the same name are merged.
+- Untested: nothing compiled for Android.
+
+## UPDATE (Dec 22, events: S16, S21, basic S22)
+- S16: `engine/PivotPlanner.kt`. Drop starts exactly on the Pivot; music before it is chosen backwards, so only the first song is shortened. The curve rises into the Pivot (peaks 75/95/90 by style `[ASSUMED]`). Songs repeat only if the pool is too small before the Pivot.
+- S21/S22: `engine/Schedule.kt`, `playback/EventConductor.kt` (app process, no service change), `ui/events/LivePanel.kt`. Join live, Start now, Rehearse (90 s before the Pivot), pause returns to schedule, skip (also from notification) re-plans.
+- Known limits: the event is forgotten if Android kills the app (press Join live again); queueing other music ends the event; no automatic start at the start time; no Pivot sounds; no countdown sound.
+- Untested: nothing here has run on a phone or been compiled against Android. Risk points: clipped items sent through MediaController, timing with the screen off.
+
+## UPDATE (Dec 22 chat)
+- State: `main` was at `687f362` while `s19` was only a tag. This work sits on top of `s19`; push it to `main`.
+- `[DECIDED]` by the user: app name "Pulse"; Pivot integrated into the energy curve; long press selects; track details under the three-dot menu; playlist view needs the same actions as the library; by Dec 31 the app must be easy to use, polished, able to replace mainstream players for local music, with events complete.
+- Found: S12 bulk tagging was described here but never committed. Restored now.
+- Changed: rename; long press selects; row menu (play next, queue, add to playlist, details); playlist select mode (also remove and tag); Pivot edited on the curve graph, also for new events; S20 plan preview (`PlanPreview.kt`, `engine/PlanCheck.kt`, ties within 5 `[ASSUMED]`); `.github/workflows/build.yml`.
+- Not done: the plan does NOT time music to the Pivot yet (S16). No event playback yet (S21).
+- Checked: 84 pure Kotlin tests pass, no syntax errors. UI and Android code not compiled.
+- Known limit: if saving a new event's curve or Pivot fails, saving again could create a duplicate.
+- Schema unchanged (version 1).
+- Proposed schedule (not confirmed): Dec 23 S16; Dec 24 S21; Dec 26 S22 + S22b; Dec 27 shuffle, repeat, queue editing, artist and album views, cover art in lists; Dec 28 S23 and rehearsal; Dec 29 S29 and fixes; Dec 30 freeze and release. Per-track graphs: propose dropping.
 
 ## UPDATE (Bug review and S19 Pivot editor, Dec 19 chat)
 - **Nothing has been built or tested on the phone since S13 (Dec 13).** Untested and stacked: S14, S15, S17, auto volume, S18 and now S19 `[OPEN]`. The user confirmed this on Dec 19. The next step should be a build-and-test pass, not new features. If the build breaks, fix in this order: unit tests, events screen (S17), auto volume, S18, S19.

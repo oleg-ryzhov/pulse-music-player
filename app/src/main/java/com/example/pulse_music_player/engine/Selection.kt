@@ -31,7 +31,7 @@ fun sameArtist(first: String?, second: String?): Boolean {
  * Picks the unused track whose energy is closest to [targetEnergy].
  *
  * Tracks by [previousArtist] are used only when nothing else is left. Tracks that
- * are equally close are chosen between by [random]; the same seed and the same
+ * are equally close (within [tolerance] of the best) are chosen between by [random]; the same seed and the same
  * pool give the same choice, whatever order the pool is in. Tracks with no length
  * are skipped. Returns null when no track can be used.
  */
@@ -40,7 +40,8 @@ fun selectClosest(
     targetEnergy: Int,
     random: Random,
     usedIds: Set<Long> = emptySet(),
-    previousArtist: String? = null
+    previousArtist: String? = null,
+    tolerance: Int = 0
 ): Selection? {
     val unused = pool.filter { it.durationMs > 0 && it.trackId !in usedIds }
     if (unused.isEmpty()) return null
@@ -50,7 +51,7 @@ fun selectClosest(
 
     val best = choices.minOf { abs(it.effectiveEnergy - targetEnergy) }
     val ties = choices
-        .filter { abs(it.effectiveEnergy - targetEnergy) == best }
+        .filter { abs(it.effectiveEnergy - targetEnergy) <= best + tolerance }
         .distinctBy { it.trackId }
         .sortedBy { it.trackId }
 

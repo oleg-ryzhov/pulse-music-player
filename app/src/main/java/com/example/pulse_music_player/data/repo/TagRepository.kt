@@ -1,5 +1,7 @@
 package com.example.pulse_music_player.data.repo
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import androidx.room.withTransaction
 import com.example.pulse_music_player.data.db.EnergySource
 import com.example.pulse_music_player.data.db.PulseDatabase
@@ -30,6 +32,43 @@ class TagRepository(private val database: PulseDatabase) {
         }
 
     suspend fun tagsFor(trackId: Long): List<Tag> = tagDao.tagsForTrack(trackId)
+
+    /** Adds tags to every track and removes none. Returns how many tracks got a new tag. */
+    suspend fun addTags(trackIds: List<Long>, tagNames: Collection<String>): Int =
+        withContext(NonCancellable) {
+            database.withTransaction {
+                val wanted = tagNames.mapNotNull(::normalizeTag).toSet()
+                var changed = 0
+                for (trackId in trackIds) {
+                    if (trackDao.getById(trackId) == null) continue
+                    val has = tagDao.tagsForTrack(trackId).mapTo(HashSet()) { it.name }
+                    val missing = wanted - has
+                    for (name in missing) {
+                        tagDao.insert(Tag(name = name))
+                        val tag = tagDao.getByName(name) ?: continue
+                        tagDao.addToTrack(TrackTag(trackId, tag.id))
+                    }
+                    if (missing.isNotEmpty()) changed++
+                }
+                changed
+            }
+        }
+
+    /** Puts one tag on a track or takes it off, leaving its other tags. */
+    suspend fun setTag(trackId: Long, tagName: String, on: Boolean) {
+        if (on) {
+            addTags(listOf(trackId), listOf(tagName))
+            return
+        }
+        val name = normalizeTag(tagName) ?: return
+        withContext(NonCancellable) {
+            database.withTransaction {
+                val tag = tagDao.getByName(name) ?: return@withTransaction
+                tagDao.removeFromTrack(TrackTag(trackId, tag.id))
+                tagDao.deleteUnused()
+            }
+        }
+    }
 
     /**
      * Saves the edit and the track's tag set together. The track row is read again here,

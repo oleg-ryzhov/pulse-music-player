@@ -33,6 +33,7 @@ fun PulseNavHost(
             PulseTab.Playlists -> PlaylistsScreen(
                 container.playlistRepository,
                 container.libraryRepository,
+                container.tagRepository,
                 container.playerController,
                 modifier
             )

@@ -1,5 +1,6 @@
 package com.example.pulse_music_player.ui.nowplaying
 
+import com.example.pulse_music_player.ui.swipeActions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,13 +27,16 @@ fun MiniPlayer(
     state: PlayerState,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onPrevious: () -> Unit
 ) {
     val active = state.mediaStoreId != null
 
     Surface(modifier = Modifier.fillMaxWidth(), tonalElevation = 3.dp) {
         Row(
             modifier = Modifier
+                // Swipe left for the next track, right for the previous one.
+                .swipeActions(state.mediaStoreId, onRight = onPrevious, onLeft = onNext)
                 .clickable(enabled = active, onClick = onOpen)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
