@@ -47,3 +47,21 @@ fun correct(
         else -> Correction.Seek(expected)
     }
 }
+
+/** A Pivot cannot be moved to, or away from, a moment closer than this. */
+const val PIVOT_LEAD_MS = 10_000L
+
+/** The Pivot is still ahead and its new time is far enough off to plan for. */
+fun canMovePivot(timeMs: Long, oldAtMs: Long, newAtMs: Long, durationMs: Long): Boolean =
+    oldAtMs - timeMs > PIVOT_LEAD_MS && newAtMs - timeMs > PIVOT_LEAD_MS && newAtMs < durationMs
+
+/**
+ * What stays when the Pivot moves: everything heard and the song playing now, which is cut
+ * short only if it would run past the new Pivot.
+ */
+fun keptForMove(plan: List<PlannedTrack>, timeMs: Long, newAtMs: Long): List<PlannedTrack> {
+    val kept = plan.take(plan.indexOfLast { it.startOffsetMs <= timeMs } + 1)
+    val current = kept.lastOrNull() ?: return kept
+    val length = minOf(current.durationMs, newAtMs - current.startOffsetMs)
+    return kept.dropLast(1) + current.copy(durationMs = length)
+}

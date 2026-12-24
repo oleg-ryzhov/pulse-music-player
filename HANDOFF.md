@@ -1,5 +1,20 @@
 # Pulse: Project Handoff (updated Dec 23, 2026, everyday player features)
 
+## UPDATE (Dec 23, check and polish)
+- Fixed: queue drag used an outdated list after an earlier move (`QueueScreen.kt`).
+- During an event, Now Playing no longer offers seeking or Previous.
+- Playlist screen: one Play button; favorites added to the row menu.
+- Known, not changed: after Stop event, queued songs stay shortened; moving the Pivot can leave a very short song before the drop.
+- Not compiled. S22b and this are to be pushed together.
+
+## UPDATE (Dec 23, S22b: move the Pivot while an event runs)
+- Build: GitHub Actions passed on `499a99f` (import fix). That is the first green Android build. Phone test results not reported.
+- S22b: the live panel has -5, -1, +1, +5 min buttons while the Pivot is ahead. The current song keeps playing (cut short only if it would pass the new Pivot); the rest is planned again with the drop on the new time.
+- `[ASSUMED]`: a move applies to the running event only and is not saved (Join live again uses the saved time). No move within 10 s of the Pivot or while paused.
+- Modified: `engine/PivotPlanner.kt`, `engine/Schedule.kt`, `playback/EventConductor.kt`, `playback/PlayerController.kt`, `ui/events/LivePanel.kt`, `ui/events/PlanPreview.kt`, `engine/ScheduleTest.kt`, `HANDOFF.md`.
+- Checked: 36 engine tests pass with Kotlin 2.2.10 (JUnit stand-in). The playback and UI changes are not compiled.
+- Next: push, check the Actions build, test on the phone. Then S23 (timing), S29 (Pivot sounds).
+
 ## UPDATE (Dec 23)
 - User: by Dec 24 the app must work as a very good everyday music player; events are secondary.
 - Added: favorites (the tag "favorite"; button in Now Playing, menu item, library chip), sleep timer, "Newest" sort (by MediaStore id, approximate).

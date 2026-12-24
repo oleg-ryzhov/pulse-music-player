@@ -96,7 +96,7 @@ fun NowPlayingScreen(player: PlayerController, state: PlayerState, onClose: () -
                     Modifier
                         .aspectRatio(1f)
                         // Swipe sideways to change track, down to close.
-                        .pointerInput(Unit) {
+                        .pointerInput(eventRunning) {
                             var x = 0f
                             var y = 0f
                             detectDragGestures(
@@ -104,7 +104,7 @@ fun NowPlayingScreen(player: PlayerController, state: PlayerState, onClose: () -
                                 onDragEnd = {
                                     if (abs(x) > abs(y)) {
                                         if (x < -size.width / 4) player.next()
-                                        else if (x > size.width / 4) player.previous()
+                                        else if (x > size.width / 4 && !eventRunning) player.previous()
                                     } else if (y > size.height / 4) {
                                         onClose()
                                     }
@@ -136,7 +136,7 @@ fun NowPlayingScreen(player: PlayerController, state: PlayerState, onClose: () -
                 Text("Playback error: $it", color = MaterialTheme.colorScheme.error)
             }
 
-            SeekBar(player, state)
+            SeekBar(player, state, locked = eventRunning)
 
             SongExtras(state.mediaStoreId, eventRunning)
 
@@ -168,7 +168,11 @@ fun NowPlayingScreen(player: PlayerController, state: PlayerState, onClose: () -
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
+                IconButton(
+                    onClick = { player.previous() },
+                    enabled = !eventRunning,
+                    modifier = Modifier.size(56.dp)
+                ) {
                     Icon(PulseIcons.Previous, "Previous", Modifier.size(36.dp))
                 }
                 FilledIconButton(
@@ -194,7 +198,7 @@ fun NowPlayingScreen(player: PlayerController, state: PlayerState, onClose: () -
 }
 
 @Composable
-private fun SeekBar(player: PlayerController, state: PlayerState) {
+private fun SeekBar(player: PlayerController, state: PlayerState, locked: Boolean) {
     var position by remember(state.mediaStoreId) { mutableLongStateOf(player.positionMs()) }
     // Set while the finger is on the slider, so updates do not pull the thumb back.
     var dragged by remember(state.mediaStoreId) { mutableStateOf<Float?>(null) }
@@ -220,7 +224,7 @@ private fun SeekBar(player: PlayerController, state: PlayerState) {
             dragged = null
         },
         valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
-        enabled = duration > 0
+        enabled = duration > 0 && !locked
     )
     Row(
         modifier = Modifier

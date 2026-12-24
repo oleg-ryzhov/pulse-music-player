@@ -120,7 +120,7 @@ fun QueueScreen(
                                 "≡",
                                 style = MaterialTheme.typography.headlineSmall,
                                 modifier = Modifier
-                                    .pointerInput(id) {
+                                    .pointerInput(id, rows) {
                                         var moved = 0f
                                         fun position() = rows.indexOfFirst { it.first == id }
                                         detectVerticalDragGestures(

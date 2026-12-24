@@ -135,9 +135,14 @@ class PlayerController(context: Context) {
         }
     }
 
-    /** Plays each track for the given length only, starting at [index] and [positionMs]. */
-    fun playClipped(items: List<Pair<Track, Long>>, index: Int, positionMs: Long) {
-        val media = items.map { (track, lengthMs) ->
+    /** Replaces what comes after [index], so the song playing now is not interrupted. */
+    fun replaceAfter(index: Int, items: List<Pair<Track, Long>>) {
+        val media = clipped(items.drop(index + 1))
+        withController { it.replaceMediaItems(index + 1, it.mediaItemCount, media) }
+    }
+
+    private fun clipped(items: List<Pair<Track, Long>>): List<MediaItem> =
+        items.map { (track, lengthMs) ->
             val item = track.toMediaItem()
             if (lengthMs >= track.durationMs) item
             else item.buildUpon()
@@ -146,6 +151,10 @@ class PlayerController(context: Context) {
                 )
                 .build()
         }
+
+    /** Plays each track for the given length only, starting at [index] and [positionMs]. */
+    fun playClipped(items: List<Pair<Track, Long>>, index: Int, positionMs: Long) {
+        val media = clipped(items)
         withController {
             it.repeatMode = Player.REPEAT_MODE_OFF
             it.shuffleModeEnabled = false

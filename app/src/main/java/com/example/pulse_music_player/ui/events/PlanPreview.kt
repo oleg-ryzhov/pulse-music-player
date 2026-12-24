@@ -60,7 +60,9 @@ private fun buildPlan(
     seed: Int,
     fromMs: Long = 0,
     used: Set<Long> = emptySet(),
-    lastArtist: String? = null
+    lastArtist: String? = null,
+    pivotAtMs: Long? = details.pivot?.atOffsetMs,
+    dropPending: Boolean = false
 ): List<PlannedTrack> {
     val pivot = details.pivot
     val length = details.event.durationMs
@@ -70,8 +72,10 @@ private fun buildPlan(
         ).tracks
     } else {
         planPivotEvent(
-            candidates(pool), details.curve, length, pivot.atOffsetMs, pivot.buildUpMs,
-            peakFor(pivot.style), pivot.dropTrackId, seed, TIE_TOLERANCE, fromMs, used, lastArtist
+            candidates(pool), details.curve, length, pivotAtMs ?: pivot.atOffsetMs,
+            minOf(pivot.buildUpMs, pivotAtMs ?: pivot.atOffsetMs),
+            peakFor(pivot.style), pivot.dropTrackId, seed, TIE_TOLERANCE, fromMs, used, lastArtist,
+            dropPending
         ).tracks
     }
 }
@@ -153,10 +157,10 @@ fun PlanPreview(
                 event.id, anchorMs, event.durationMs, current.details.pivot?.atOffsetMs,
                 current.tracks, planned
             )
-        ) { time, heard, lastId ->
+        ) { rest ->
             buildPlan(
-                current.details, current.tracks.values, Random.nextInt(), time, heard,
-                current.tracks[lastId]?.artist
+                current.details, current.tracks.values, Random.nextInt(), rest.fromMs, rest.heard,
+                current.tracks[rest.lastTrackId]?.artist, rest.pivotAtMs, rest.dropPending
             )
         }
     }
@@ -171,7 +175,10 @@ fun PlanPreview(
                 TextButton(onClick = onClose) { Text("← Events") }
                 Text(event.name, style = MaterialTheme.typography.headlineSmall)
                 if (shown != null) {
-                    CurveView(shown.details.curve, event.durationMs, pivot = shown.details.pivot)
+                    val pivot = shown.details.pivot?.let {
+                        it.copy(atOffsetMs = running?.pivotAtMs ?: it.atOffsetMs)
+                    }
+                    CurveView(shown.details.curve, event.durationMs, pivot = pivot)
                     val rows = shown.plan.map {
                         PlanRow(shown.tracks[it.trackId]?.artist, it.startOffsetMs, it.durationMs)
                     }

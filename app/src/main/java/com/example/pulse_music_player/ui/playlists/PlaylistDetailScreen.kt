@@ -1,5 +1,8 @@
 package com.example.pulse_music_player.ui.playlists
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.pulse_music_player.ui.library.FAVORITE_TAG
 import com.example.pulse_music_player.ui.swipeActions
 import com.example.pulse_music_player.ui.library.MenuAction
 import com.example.pulse_music_player.ui.library.TrackMenu
@@ -81,6 +84,9 @@ fun PlaylistDetailScreen(
     var addIds by rememberSaveable { mutableStateOf<LongArray?>(null) }
     var tagging by rememberSaveable { mutableStateOf(false) }
     var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val tagsByTrack by tagRepository.tagsByTrack.collectAsState(initial = emptyMap())
+    val scope = rememberCoroutineScope()
 
     fun toggle(id: Long) {
         selected = if (id in selected) selected.filter { it != id }.toLongArray() else selected + id
@@ -164,15 +170,11 @@ fun PlaylistDetailScreen(
             TextButton(onClick = { adding = true }, enabled = entries != null) {
                 Text("Add tracks")
             }
-            Button(
-                onClick = { player.play(order.map { it.track }, 0) },
-                enabled = order.isNotEmpty()
-            ) { Text("Play") }
         }
 
         if (!selecting && order.isNotEmpty()) {
             Row(Modifier.padding(horizontal = 8.dp)) {
-                TextButton(onClick = { player.play(order.map { it.track }, 0) }) { Text("Play") }
+                Button(onClick = { player.play(order.map { it.track }, 0) }) { Text("Play") }
                 TextButton(onClick = { player.playShuffled(order.map { it.track }) }) {
                     Text("Shuffle")
                 }
@@ -241,6 +243,10 @@ fun PlaylistDetailScreen(
                             }
                         },
                         onRemove = { repository.remove(entry.itemId) },
+                        favorite = FAVORITE_TAG in tagsByTrack[entry.track.id].orEmpty(),
+                        onFavorite = { on ->
+                            scope.launch { tagRepository.setTag(entry.track.id, FAVORITE_TAG, on) }
+                        },
                         handle = Modifier.pointerInput(entry.itemId) {
                             detectDragGestures(
                                 onDragStart = { drag.start(entry.itemId) },
@@ -378,6 +384,8 @@ private fun EntryRow(
     onDetails: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
+    favorite: Boolean,
+    onFavorite: (Boolean) -> Unit,
     handle: Modifier,
     modifier: Modifier = Modifier
 ) {
@@ -425,6 +433,9 @@ private fun EntryRow(
                         MenuAction("Play next", run = onPlayNext),
                         MenuAction("Add to queue", run = onQueue),
                         MenuAction("Add to playlist…", run = onAddTo),
+                        MenuAction(
+                            if (favorite) "Remove from favorites" else "Add to favorites"
+                        ) { onFavorite(!favorite) },
                         MenuAction("Track details", run = onDetails),
                         MenuAction("Move up", canMoveUp) { onMove(-1) },
                         MenuAction("Move down", canMoveDown) { onMove(1) },

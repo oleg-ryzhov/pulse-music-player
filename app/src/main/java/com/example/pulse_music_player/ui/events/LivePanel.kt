@@ -1,8 +1,10 @@
 package com.example.pulse_music_player.ui.events
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -16,10 +18,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.pulse_music_player.engine.canMovePivot
 import com.example.pulse_music_player.playback.EventConductor
 import com.example.pulse_music_player.playback.LiveEvent
 import com.example.pulse_music_player.playback.PlayerController
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 
 /** Countdown, what is on and what comes next, while an event plays. */
@@ -46,6 +51,23 @@ fun LivePanel(live: LiveEvent, conductor: EventConductor, player: PlayerControll
             Text("Now: ${live.tracks[it.trackId]?.title}", style = MaterialTheme.typography.titleMedium)
         }
         live.plan.getOrNull(index + 1)?.let { Text("Next: ${live.tracks[it.trackId]?.title}") }
+        val at = live.pivotAtMs
+        if (at != null && pivot != null) {
+            val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+            val clock = formatEventStart(live.anchorMs + at, ZoneId.systemDefault(), is24Hour)
+            Text("Move the Pivot ($clock)")
+            Row(Modifier.fillMaxWidth()) {
+                listOf(-5, -1, 1, 5).forEach { minutes ->
+                    val delta = minutes * 60_000L
+                    TextButton(
+                        onClick = { conductor.movePivot(delta) },
+                        enabled = !live.paused &&
+                            canMovePivot(time, at, at + delta, live.durationMs),
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (minutes > 0) "+$minutes min" else "−${-minutes} min") }
+                }
+            }
+        }
         Text(if (live.paused) "Paused. Resuming jumps back to the schedule." else "On plan")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { player.togglePlayPause() }) {

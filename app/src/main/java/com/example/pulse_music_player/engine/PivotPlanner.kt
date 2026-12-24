@@ -33,6 +33,7 @@ fun curveWithPivot(
  * song of the window is shortened. Songs repeat only when there are not enough of them.
  *
  * [fromMs] and [alreadyUsed] plan the rest of a running event, for example after a skip.
+ * [dropPending] says the drop is still to come even when planning starts right at [atMs].
  */
 fun planPivotEvent(
     pool: List<Candidate>,
@@ -46,12 +47,13 @@ fun planPivotEvent(
     tolerance: Int = 0,
     fromMs: Long = 0,
     alreadyUsed: Set<Long> = emptySet(),
-    artistBefore: String? = null
+    artistBefore: String? = null,
+    dropPending: Boolean = false
 ): Plan {
     val playable = pool.filter { it.durationMs > 0 }
     if (playable.isEmpty()) return Plan(emptyList(), listOf(PlanWarning.NoTracks))
     val shaped = curveWithPivot(curve, atMs, buildUpMs, peak)
-    if (fromMs >= atMs) {
+    if (fromMs > atMs || (fromMs == atMs && !dropPending)) {
         return planEvent(
             playable, shaped, durationMs, seed, tolerance, fromMs, alreadyUsed, artistBefore
         )

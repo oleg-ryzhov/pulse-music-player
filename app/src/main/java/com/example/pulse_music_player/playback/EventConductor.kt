@@ -3,7 +3,9 @@ package com.example.pulse_music_player.playback
 import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.engine.Correction
 import com.example.pulse_music_player.engine.PlannedTrack
+import com.example.pulse_music_player.engine.canMovePivot
 import com.example.pulse_music_player.engine.correct
+import com.example.pulse_music_player.engine.keptForMove
 import com.example.pulse_music_player.engine.spotAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,15 @@ data class LiveEvent(
     val paused: Boolean = false
 )
 
+/** What the planner needs to plan the rest of a running event. */
+data class Replan(
+    val fromMs: Long,
+    val heard: Set<Long>,
+    val lastTrackId: Long?,
+    val pivotAtMs: Long?,
+    val dropPending: Boolean = false
+)
+
 /**
  * Keeps playback on an event's plan by the clock: joins late at the right spot, returns to
  * the schedule after a pause, and plans again after a skip. It lives as long as the app
@@ -40,10 +51,10 @@ class EventConductor(private val player: PlayerController) {
     val state: StateFlow<LiveEvent?> = _state.asStateFlow()
 
     private var job: Job? = null
-    private var replan: (Long, Set<Long>, Long) -> List<PlannedTrack> = { _, _, _ -> emptyList() }
+    private var replan: (Replan) -> List<PlannedTrack> = { emptyList() }
+    private var settleUntil = 0L
 
-    /** [planRest] gets the time, the tracks already heard and the last one of them. */
-    fun start(event: LiveEvent, planRest: (Long, Set<Long>, Long) -> List<PlannedTrack>) {
+    fun start(event: LiveEvent, planRest: (Replan) -> List<PlannedTrack>) {
         stop()
         replan = planRest
         if (!load(event)) return
@@ -51,6 +62,39 @@ class EventConductor(private val player: PlayerController) {
     }
 
     fun skip() = player.next()
+
+    /**
+     * Moves the Pivot by [deltaMs] and plans the music after the current song again. The new
+     * time holds for this run only; the saved event is not changed.
+     */
+    fun movePivot(deltaMs: Long) {
+        val event = _state.value ?: return
+        val old = event.pivotAtMs ?: return
+        val time = System.currentTimeMillis() - event.anchorMs
+        val at = old + deltaMs
+        if (event.paused || !canMovePivot(time, old, at, event.durationMs)) return
+        val kept = keptForMove(event.plan, time, at)
+        val last = kept.lastOrNull() ?: return
+        val rest = replan(
+            Replan(
+                last.startOffsetMs + last.durationMs, kept.mapTo(HashSet()) { it.trackId },
+                last.trackId, at, dropPending = true
+            )
+        )
+        if (rest.isEmpty()) return
+        val moved = event.copy(plan = kept + rest, pivotAtMs = at)
+        if (moved.plan.any { it.trackId !in moved.tracks }) return
+        val index = kept.lastIndex
+        if (last == event.plan[index] && player.snapshot()?.index == index) {
+            player.replaceAfter(
+                index, moved.plan.map { moved.tracks.getValue(it.trackId) to it.durationMs }
+            )
+            _state.value = moved
+        } else if (!load(moved)) {
+            return
+        }
+        settleUntil = System.currentTimeMillis() + 2_000
+    }
 
     fun stop() {
         job?.cancel()
@@ -79,7 +123,7 @@ class EventConductor(private val player: PlayerController) {
     }
 
     private suspend fun run() {
-        var settleUntil = System.currentTimeMillis() + 2_000
+        settleUntil = System.currentTimeMillis() + 2_000
         var volume = 1f
         while (scope.isActive) {
             delay(200)
@@ -133,7 +177,12 @@ class EventConductor(private val player: PlayerController) {
                             it.copy(durationMs = time - it.startOffsetMs)
                         } else it
                     }
-                    val rest = replan(time, heard.mapTo(HashSet()) { it.trackId }, item.trackId)
+                    val rest = replan(
+                        Replan(
+                            time, heard.mapTo(HashSet()) { it.trackId }, item.trackId,
+                            event.pivotAtMs
+                        )
+                    )
                     if (rest.isEmpty() || !load(event.copy(plan = heard + rest))) {
                         player.pause()
                         stop()
