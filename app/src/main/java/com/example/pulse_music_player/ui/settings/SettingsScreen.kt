@@ -34,13 +34,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.audio.AutoVolumeStore
 import com.example.pulse_music_player.data.backup.BackupRepository
+import com.example.pulse_music_player.data.mix.TestMixer
+import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.diagnostics.ErrorLog
+import com.example.pulse_music_player.playback.PlayerController
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     backupRepository: BackupRepository,
     errorLog: ErrorLog,
+    testMixer: TestMixer,
+    libraryRepository: LibraryRepository,
+    playerController: PlayerController,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -93,6 +99,8 @@ fun SettingsScreen(
                 )
             }
         }
+
+        MixTestSection(testMixer, libraryRepository, playerController)
 
         DataSections(backupRepository, errorLog)
     }

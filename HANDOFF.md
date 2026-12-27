@@ -4,15 +4,18 @@
 - **The plan is now `docs/new-year-plan.md`.** `[DECIDED]` The update blocks below are history; where they disagree with it, the plan wins.
 - Goal: a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
 - **Package A (export and restore) is done** and works on the user's phone, plus "Share error log" in Settings, because the phone has no USB debugging. Code: `data/backup/`, `diagnostics/ErrorLog.kt`, `ui/settings/DataSettings.kt`.
-- **Package B (database version 2) is written**, app version 1.1. `MIGRATION_1_2` in `data/db/Migrations.kt` only adds columns and tables; destructive migration is gone; schemas are saved in `app/schemas/`. `Track.title` and `Track.artist` return the custom name when there is one, else the file's name (`fileTitle`, `fileArtist`). Export and restore cover the new data except song graphs. The new tables have no screens yet, and `track_graphs` and custom names still need DAO functions (packages D and F).
+- **Package B (database version 2) is done**, app version 1.1. The user updated and confirmed that everything is still there. `MIGRATION_1_2` in `data/db/Migrations.kt` only adds columns and tables; destructive migration is gone; schemas are saved in `app/schemas/`. `Track.title` and `Track.artist` return the custom name when there is one, else the file's name (`fileTitle`, `fileArtist`). Export and restore cover the new data except song graphs. The new tables have no screens yet, and `track_graphs` and custom names still need DAO functions (packages D and F).
 - Restore recognises an event only by its creation time.
-- Checked on Dec 27: 156 unit tests and 9 emulator tests, 0 failed. Updating from the exact package A build that is on the phone kept a small made-up library unchanged (emulator, Android 16; done just before the restore fixes from the review, which did not touch the migration). Package B is not yet tried on the phone.
+- Checked on Dec 27: 156 unit tests and 9 emulator tests, 0 failed. Updating from the exact package A build that is on the phone kept a small made-up library unchanged (emulator, Android 16; done just before the restore fixes from the review, which did not touch the migration).
+- **Package C1 (mix test) is written**, app version 1.2: Settings > Mix test joins 3 songs into one M4A. `engine/mix/` has the pure sound code, `audio/SongDecoder.kt` and `M4aWriter.kt` the phone's decoder and encoder, `data/mix/TestMixer.kt` runs it. Mixes are kept in `noBackupFilesDir`, because in `filesDir` they would use up Android's 25 MB backup limit and stop the playlists from being backed up.
+- C1 checked on Dec 27: 173 unit tests and 12 emulator tests, 0 failed, and one mix made, played and saved through the screens with made-up tones. Not tested: real music, the sound of the transitions, HE-AAC and 24-bit files, unplugging headphones, the real speed on the phone.
+- Speed on the emulator: a 4:18 mix took 1:20, so 4 hours would take about 75 minutes. Songs are decoded twice (loudness and edges, then mixing). If the phone is slow too, C2 can save the first pass's results and decode, mix and encode on separate threads.
 - Emulator on this laptop: start it with `-no-snapshot` (its saved state hangs) and turn off the Google apps in it, or it overloads and Android kills the tests.
 - Builds use `pulse-debug.keystore` in the project root when it is there (ignored by Git). The phone accepts updates signed with it, and refuses others.
 - Gradle filter trap: `--tests "*settings*"` is expanded to `settings.gradle.kts` by the Windows wrapper and silently matches nothing. Use the class name.
 - Not tested: no phone results are recorded for anything since S13, including events, auto volume, the Pivot and the everyday player features.
 - Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited yet.
-- **Next:** the user updates to 1.1 and checks playlists, tags and events. Then C1 (mix test with 3 songs).
+- **Next:** the user updates to 1.2, mixes 3 real songs and judges both transitions and the time it took. Then D (song graphs).
 - Do not uninstall Pulse from the phone before its data is exported.
 
 ## UPDATE (Dec 23, check and polish)

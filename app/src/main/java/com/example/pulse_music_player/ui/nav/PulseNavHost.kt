@@ -45,6 +45,9 @@ fun PulseNavHost(
             PulseTab.Settings -> SettingsScreen(
                 container.backupRepository,
                 container.errorLog,
+                container.testMixer,
+                container.libraryRepository,
+                container.playerController,
                 modifier
             )
         }

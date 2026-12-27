@@ -4,6 +4,7 @@ import com.example.pulse_music_player.playback.EventConductor
 import android.content.Context
 import com.example.pulse_music_player.data.backup.BackupRepository
 import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.data.mix.TestMixer
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
@@ -36,6 +37,8 @@ class AppContainer(context: Context) {
             version ?: "?", errorLog::record
         )
     }
+
+    val testMixer: TestMixer by lazy { TestMixer(appContext, errorLog::record) }
 
     val tagRepository: TagRepository by lazy { TagRepository(database) }
 
