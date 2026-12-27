@@ -20,14 +20,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.TagRepository
 import com.example.pulse_music_player.data.repo.parseTagInput
+import com.example.pulse_music_player.playback.PlayerController
 import kotlinx.coroutines.launch
 
 /** One entry of a row's three-dot menu. */
 class MenuAction(val label: String, val enabled: Boolean = true, val run: () -> Unit)
 
+/** The three-dot menu of a song. */
 @Composable
 fun TrackMenu(actions: List<MenuAction>) {
     var open by remember { mutableStateOf(false) }
@@ -61,6 +64,8 @@ fun TrackDialogs(
     details: Track?,
     playlistRepository: PlaylistRepository,
     tagRepository: TagRepository,
+    songGraphs: SongGraphs,
+    playerController: PlayerController,
     onAddClosed: (done: Boolean) -> Unit,
     onTagClosed: (done: Boolean) -> Unit,
     onDetailsClosed: () -> Unit
@@ -73,7 +78,13 @@ fun TrackDialogs(
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
     if (details != null) {
-        TrackSheet(track = details, tagRepository = tagRepository, onDismiss = onDetailsClosed)
+        TrackSheet(
+            track = details,
+            tagRepository = tagRepository,
+            songGraphs = songGraphs,
+            playerController = playerController,
+            onDismiss = onDetailsClosed
+        )
     }
 
     if (addIds != null) {
@@ -132,6 +143,7 @@ fun TrackDialogs(
     }
 }
 
+/** A menu of the tags that exist already. Shows nothing when there are none. */
 @Composable
 private fun TrackTagPicker(names: List<String>, onPick: (String) -> Unit) {
     if (names.isEmpty()) return

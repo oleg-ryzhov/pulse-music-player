@@ -29,6 +29,23 @@ class RefreshedTest {
     }
 
     @Test
+    fun aFileWithANewLengthLosesAMomentThatMayBeWrong() {
+        val old = Track(
+            mediaStoreId = 1, uri = "u", fileTitle = "t", durationMs = 9_000, dropOffsetMs = 5_000
+        )
+        assertEquals(5_000L, refreshed(old, old).dropOffsetMs)
+        assertEquals(null, refreshed(old, old.copy(durationMs = 8_000)).dropOffsetMs)
+        val chosen = old.copy(momentByUser = true)
+        assertEquals(5_000L, refreshed(chosen, old.copy(durationMs = 8_000)).dropOffsetMs)
+        assertEquals(true, refreshed(chosen, old.copy(durationMs = 8_000)).momentByUser)
+        // Lost, not removed: Pulse may suggest a new one.
+        val lost = refreshed(chosen, old.copy(durationMs = 4_000))
+        assertEquals(null to false, lost.dropOffsetMs to lost.momentByUser)
+        val removed = refreshed(chosen.copy(dropOffsetMs = null), old.copy(durationMs = 4_000))
+        assertEquals(null to true, removed.dropOffsetMs to removed.momentByUser)
+    }
+
+    @Test
     fun theFilesNamesAreShownUntilCorrected() {
         val track = Track(mediaStoreId = 1, uri = "u", fileTitle = "t", fileArtist = "a", durationMs = 1)
         assertEquals("t" to "a", track.title to track.artist)

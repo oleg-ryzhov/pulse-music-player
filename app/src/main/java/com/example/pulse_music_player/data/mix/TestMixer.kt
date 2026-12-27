@@ -9,7 +9,9 @@ import com.example.pulse_music_player.audio.M4aWriter
 import com.example.pulse_music_player.audio.openSong
 import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.engine.mix.EdgeFinder
+import com.example.pulse_music_player.engine.mix.ReadAhead
 import com.example.pulse_music_player.engine.mix.SongEdges
+import com.example.pulse_music_player.engine.mix.WriteBehind
 import com.example.pulse_music_player.engine.mix.framesToMs
 import com.example.pulse_music_player.engine.mix.joinSongs
 import com.example.pulse_music_player.engine.mix.msToFrames
@@ -17,16 +19,23 @@ import com.example.pulse_music_player.engine.mix.renderMix
 import com.example.pulse_music_player.engine.mix.skip
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** Seconds two songs play together. */
@@ -35,6 +44,7 @@ private const val OVERLAP_MS = 6_000L
 /** 256 kbps, with room to spare. */
 private const val BYTES_PER_SECOND = 40_000L
 
+/** How far the mix test is. */
 sealed interface MixState {
     data object Idle : MixState
 
@@ -50,12 +60,16 @@ sealed interface MixState {
     data class Failed(val song: String?, val noSpace: Boolean = false) : MixState
 }
 
-/** A finished mix. [joinsMs] are the times where the next song starts to come in. */
+/**
+ * A finished mix. [checkMs] is the part of [workMs] spent on finding where the songs begin and
+ * end. [joinsMs] are the times where the next song starts to come in.
+ */
 data class TestMix(
     val file: File,
     val titles: List<String>,
     val lengthMs: Long,
     val sizeBytes: Long,
+    val checkMs: Long,
     val workMs: Long,
     val joinsMs: List<Long>
 )
@@ -126,12 +140,10 @@ class TestMixer(
         }
     }
 
-    private fun make(songs: List<Track>, check: () -> Unit): TestMix {
+    private suspend fun make(songs: List<Track>, check: () -> Unit): TestMix {
         val started = SystemClock.elapsedRealtime()
-        val edges = songs.mapIndexed { index, song ->
-            _state.value = MixState.Checking(index + 1, songs.size)
-            reading(song) { findEdges(song, check) } ?: throw UnreadableSong(song.title, null)
-        }
+        val edges = findAllEdges(songs)
+        val checked = SystemClock.elapsedRealtime()
         val clips = joinSongs(edges, msToFrames(OVERLAP_MS))
         val total = clips.last().mixEnd
 
@@ -143,29 +155,22 @@ class TestMixer(
         }
         try {
             M4aWriter(unfinished).use { writer ->
-                renderMix(
-                    clips,
-                    open = { index ->
-                        reading(songs[index]) {
-                            val source = openSong(context, Uri.parse(songs[index].uri))
-                            try {
-                                // Decoded from the beginning, because jumping into an MP3 can
-                                // land a second or more away from the right place.
-                                source.skip(clips[index].songStart, check)
-                            } catch (e: Exception) {
-                                source.close()
-                                throw e
-                            }
-                            source
+                // Decoding, mixing and encoding each have a thread, or a night takes too long.
+                WriteBehind(writer::write).use { behind ->
+                    renderMix(
+                        clips,
+                        open = { index ->
+                            ReadAhead { openAt(songs[index], clips[index].songStart, check) }
+                        },
+                        sink = behind::add,
+                        progress = { done ->
+                            check()
+                            // In whole percents, so the screen is not redrawn for every block.
+                            _state.value = MixState.Mixing((done * 100 / total) / 100f)
                         }
-                    },
-                    sink = writer::write,
-                    progress = { done ->
-                        check()
-                        // In whole percents, so the screen is not redrawn for every block.
-                        _state.value = MixState.Mixing((done * 100 / total) / 100f)
-                    }
-                )
+                    )
+                    behind.finish()
+                }
                 writer.finish()
             }
             if (!unfinished.renameTo(file)) throw IOException("Cannot rename the mix")
@@ -174,8 +179,43 @@ class TestMixer(
         }
         return TestMix(
             file, songs.map { it.title }, framesToMs(total), file.length(),
-            SystemClock.elapsedRealtime() - started, clips.drop(1).map { framesToMs(it.mixStart) }
+            checked - started, SystemClock.elapsedRealtime() - started,
+            clips.drop(1).map { framesToMs(it.mixStart) }
         )
+    }
+
+    /** Several songs at once: each decoder keeps only about one processor core busy. */
+    private suspend fun findAllEdges(songs: List<Track>): List<SongEdges> = coroutineScope {
+        val turns = Semaphore((Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
+        val finished = AtomicInteger()
+        songs.map { song ->
+            async {
+                turns.withPermit {
+                    val edges = reading(song) { findEdges(song) { ensureActive() } }
+                        ?: throw UnreadableSong(song.title, null)
+                    val now = minOf(finished.incrementAndGet() + 1, songs.size)
+                    _state.update {
+                        // Two songs can finish together; the number must not go back.
+                        if (it is MixState.Checking && it.song > now) it
+                        else MixState.Checking(now, songs.size)
+                    }
+                    edges
+                }
+            }
+        }.awaitAll()
+    }
+
+    private fun openAt(song: Track, start: Long, check: () -> Unit) = reading(song) {
+        val source = openSong(context, Uri.parse(song.uri))
+        try {
+            // Decoded from the beginning, because jumping into an MP3 can land a second or
+            // more away from the right place.
+            source.skip(start, check)
+        } catch (e: Exception) {
+            source.close()
+            throw e
+        }
+        source
     }
 
     private fun findEdges(song: Track, check: () -> Unit): SongEdges? =

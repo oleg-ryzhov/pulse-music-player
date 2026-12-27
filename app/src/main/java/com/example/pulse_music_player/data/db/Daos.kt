@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+/** Database queries for songs. */
 @Dao
 interface TrackDao {
     @Insert
@@ -38,12 +39,66 @@ interface TrackDao {
     suspend fun count(): Int
 }
 
+/** How far the song analysis is. [measured] includes the [unreadable] songs. */
+data class GraphCounts(
+    val songs: Int,
+    val measured: Int,
+    val unreadable: Int
+)
+
+/** Database queries for the songs' energy graphs. */
+@Dao
+interface TrackGraphDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(graph: TrackGraph)
+
+    @Query("SELECT * FROM track_graphs WHERE trackId = :trackId")
+    fun observe(trackId: Long): Flow<TrackGraph?>
+
+    @Query("SELECT * FROM track_graphs")
+    suspend fun getAll(): List<TrackGraph>
+
+    /**
+     * Songs without a graph from analysis [version]. First the songs planned in events that
+     * are not over at [now], then the other songs those events can use, then the rest.
+     */
+    @Query(
+        "SELECT id FROM tracks WHERE id NOT IN " +
+                "(SELECT trackId FROM track_graphs WHERE analysisVersion = :version) " +
+                "ORDER BY CASE " +
+                "WHEN id IN (SELECT trackId FROM plan_items WHERE eventId IN " +
+                "(SELECT id FROM events WHERE startAt IS NULL OR startAt + durationMs > :now)) " +
+                "THEN 0 " +
+                "WHEN id IN (SELECT trackId FROM playlist_items WHERE playlistId IN " +
+                "(SELECT poolPlaylistId FROM events " +
+                "WHERE startAt IS NULL OR startAt + durationMs > :now)) THEN 1 " +
+                "ELSE 2 END, id"
+    )
+    suspend fun missing(version: Int, now: Long): List<Long>
+
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM tracks) AS songs, " +
+                "(SELECT COUNT(*) FROM track_graphs WHERE analysisVersion = :version) AS measured, " +
+                "(SELECT COUNT(*) FROM track_graphs " +
+                "WHERE analysisVersion = :version AND length(loudness) = 0) AS unreadable"
+    )
+    fun observeCounts(version: Int): Flow<GraphCounts>
+
+    @Query("DELETE FROM track_graphs WHERE trackId = :trackId")
+    suspend fun delete(trackId: Long)
+
+    /** So they are tried again. */
+    @Query("DELETE FROM track_graphs WHERE length(loudness) = 0")
+    suspend fun deleteUnreadable()
+}
+
 /** One tag on one track, for filtering the library. */
 data class TrackTagName(
     val trackId: Long,
     val name: String
 )
 
+/** Database queries for tags and the songs that have them. */
 @Dao
 interface TagDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -93,6 +148,7 @@ data class PlaylistSummary(
     val trackCount: Int
 )
 
+/** Database queries for playlists and their songs. */
 @Dao
 interface PlaylistDao {
     @Insert
@@ -152,6 +208,7 @@ interface PlaylistDao {
     suspend fun deleteItemById(itemId: Long)
 }
 
+/** Database queries for events and everything that belongs to them. */
 @Dao
 interface EventDao {
     @Insert

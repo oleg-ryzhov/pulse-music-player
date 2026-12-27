@@ -13,9 +13,6 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-private const val WAIT_US = 10_000L
-private const val MAX_IDLE_ROUNDS = 500
-
 /** Opens a song from its beginning, as stereo at the mix's rate. Throws if it cannot be read. */
 fun openSong(context: Context, uri: Uri): PcmSource {
     val decoder = SongDecoder(context, uri)
@@ -26,7 +23,7 @@ fun openSong(context: Context, uri: Uri): PcmSource {
 private class SongDecoder(context: Context, uri: Uri) : PcmSource {
     private val extractor = MediaExtractor()
     private var codec: MediaCodec? = null
-    private val info = MediaCodec.BufferInfo()
+    private var events: CodecEvents? = null
     private var inputDone = false
     private var ended = false
 
@@ -36,6 +33,7 @@ private class SongDecoder(context: Context, uri: Uri) : PcmSource {
 
     /** Decoded samples not handed out yet, with all their channels. */
     private var samples = FloatArray(0)
+    private var pcm = ShortArray(0)
     private var sampleFrames = 0
     private var nextFrame = 0
 
@@ -53,6 +51,7 @@ private class SongDecoder(context: Context, uri: Uri) : PcmSource {
             extractor.selectTrack(track)
             val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec = decoder
+            events = CodecEvents(decoder)
             decoder.configure(format, null, null, 0)
             decoder.start()
             // The real rate is only known once decoding has begun.
@@ -83,40 +82,33 @@ private class SongDecoder(context: Context, uri: Uri) : PcmSource {
         val decoder = codec ?: throw IOException("Already closed")
         sampleFrames = 0
         nextFrame = 0
-        var idle = 0
-        while (idle < MAX_IDLE_ROUNDS) {
-            val fed = feed(decoder)
-            // Only wait for output when there was no room for input.
-            val index = decoder.dequeueOutputBuffer(info, if (fed) 0 else WAIT_US)
-            if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                useFormat(decoder.outputFormat)
-            } else if (index >= 0) {
-                idle = 0
-                val buffer = decoder.getOutputBuffer(index)
-                if (buffer != null && info.size > 0) {
-                    if (rate == 0) useFormat(decoder.outputFormat)
-                    buffer.position(info.offset)
-                    buffer.limit(info.offset + info.size)
-                    copy(buffer)
+        while (true) {
+            when (val event = events?.next()) {
+                is CodecEvent.Input -> feed(decoder, event.index)
+                is CodecEvent.Format -> useFormat(event.format)
+                is CodecEvent.Output -> {
+                    val info = event.info
+                    val buffer = decoder.getOutputBuffer(event.index)
+                    if (buffer != null && info.size > 0) {
+                        if (rate == 0) useFormat(decoder.getOutputFormat(event.index))
+                        buffer.position(info.offset)
+                        buffer.limit(info.offset + info.size)
+                        copy(buffer)
+                    }
+                    decoder.releaseOutputBuffer(event.index, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                        ended = true
+                        return
+                    }
+                    if (sampleFrames > 0) return
                 }
-                decoder.releaseOutputBuffer(index, false)
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                    ended = true
-                    return
-                }
-                if (sampleFrames > 0) return
-            } else if (!fed) {
-                idle++
+                else -> throw IOException("Already closed")
             }
         }
-        throw IOException("The decoder stopped responding")
     }
 
-    /** False when there was nothing to feed, or no room for it. */
-    private fun feed(decoder: MediaCodec): Boolean {
-        if (inputDone) return false
-        val index = decoder.dequeueInputBuffer(0)
-        if (index < 0) return false
+    private fun feed(decoder: MediaCodec, index: Int) {
+        if (inputDone) return
         val buffer = decoder.getInputBuffer(index) ?: throw IOException("No input buffer")
         val size = extractor.readSampleData(buffer, 0)
         if (size < 0) {
@@ -126,7 +118,6 @@ private class SongDecoder(context: Context, uri: Uri) : PcmSource {
             decoder.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
             extractor.advance()
         }
-        return true
     }
 
     private fun useFormat(format: MediaFormat) {
@@ -165,8 +156,9 @@ private class SongDecoder(context: Context, uri: Uri) : PcmSource {
                 samples[i] = ((data.get(at + 2).toInt() shl 16) or low) / 8388608f
             }
             else -> {
-                val shorts = data.asShortBuffer()
-                for (i in 0 until count) samples[i] = shorts.get(i) / 32768f
+                if (pcm.size < count) pcm = ShortArray(count)
+                data.asShortBuffer().get(pcm, 0, count)
+                for (i in 0 until count) samples[i] = pcm[i] / 32768f
             }
         }
         started = true
@@ -176,6 +168,7 @@ private class SongDecoder(context: Context, uri: Uri) : PcmSource {
     override fun close() {
         codec?.release()
         codec = null
+        events?.close()
         extractor.release()
     }
 }

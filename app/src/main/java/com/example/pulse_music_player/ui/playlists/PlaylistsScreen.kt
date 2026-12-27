@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.PlaylistSummary
+import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.MAX_PLAYLIST_NAME
 import com.example.pulse_music_player.data.repo.PlaylistRepository
@@ -43,6 +44,7 @@ fun PlaylistsScreen(
     library: LibraryRepository,
     tagRepository: TagRepository,
     player: PlayerController,
+    songGraphs: SongGraphs,
     modifier: Modifier = Modifier
 ) {
     // Null until the database answers.
@@ -61,6 +63,7 @@ fun PlaylistsScreen(
             library = library,
             tagRepository = tagRepository,
             player = player,
+            songGraphs = songGraphs,
             onBack = { openId = null },
             modifier = modifier
         )
@@ -138,6 +141,7 @@ fun PlaylistsScreen(
     }
 }
 
+/** One playlist in the list. */
 @Composable
 private fun PlaylistRow(
     playlist: PlaylistSummary,
@@ -178,6 +182,7 @@ private fun PlaylistRow(
     )
 }
 
+/** Asks for a playlist's name, for a new one or to rename one. */
 @Composable
 private fun NameDialog(
     title: String,
@@ -207,4 +212,5 @@ private fun NameDialog(
     )
 }
 
+/** The number of songs in words. */
 internal fun trackCountText(count: Int): String = if (count == 1) "1 track" else "$count tracks"

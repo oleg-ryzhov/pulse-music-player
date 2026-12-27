@@ -15,9 +15,15 @@ data class TrackEdit(
     val energy: Int?,
     val energySource: EnergySource,
     val bpm: Int?,
-    val genre: String?
+    val genre: String?,
+    /** Null leaves the big moment as it is, also when the analysis finds one meanwhile. */
+    val moment: MomentEdit? = null
 )
 
+/** [ms] is where the big moment begins, or null for a song without one. */
+data class MomentEdit(val ms: Long?, val byUser: Boolean)
+
+/** Reads and changes what the user can edit about a song: its details and tags. */
 class TagRepository(private val database: PulseDatabase) {
     private val trackDao = database.trackDao()
     private val tagDao = database.tagDao()
@@ -82,7 +88,9 @@ class TagRepository(private val database: PulseDatabase) {
                     energy = edit.energy?.coerceIn(0, 100),
                     energySource = edit.energySource,
                     bpm = edit.bpm,
-                    genre = edit.genre
+                    genre = edit.genre,
+                    dropOffsetMs = if (edit.moment != null) edit.moment.ms else track.dropOffsetMs,
+                    momentByUser = edit.moment?.byUser ?: track.momentByUser
                 )
             )
 

@@ -19,12 +19,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** One song in the queue, as the screens show it. */
 data class QueueItem(
     val title: String,
     val artist: String?,
     val mediaStoreId: Long? = null
 )
 
+/** What the player is doing now, for the screens. */
 data class PlayerState(
     val isPlaying: Boolean = false,
     val mediaStoreId: Long? = null,
@@ -109,6 +111,17 @@ class PlayerController(context: Context) {
         withController {
             unshuffled = order
             it.setMediaItems(items, startIndex, C.TIME_UNSET)
+            it.prepare()
+            it.play()
+        }
+    }
+
+    /** Plays one song from [positionMs] on. */
+    fun playFrom(track: Track, positionMs: Long) {
+        if (refusedForEvent()) return
+        withController {
+            unshuffled = null
+            it.setMediaItem(track.toMediaItem(), positionMs.coerceAtLeast(0))
             it.prepare()
             it.play()
         }

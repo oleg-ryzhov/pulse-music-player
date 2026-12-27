@@ -1,0 +1,99 @@
+# Pulse
+
+Pulse is a music player for Android that plays the music files on the phone. It can also plan the
+music for a whole event, so that one song's big moment lands on a chosen second, such as midnight.
+
+This file explains what the app does and how it is built. Other documents:
+
+- [docs/VERSIONS.txt](docs/VERSIONS.txt): what changed in every version
+- [docs/new-year-plan.md](docs/new-year-plan.md): what is planned next
+- [HANDOFF.md](HANDOFF.md): detailed working notes for whoever continues the development
+
+Pulse needs Android 8.0 or newer. It has no ads and no account, and today it sends nothing to the
+internet.
+
+## What it can do
+
+### Library
+- Finds the music on the phone and shows it as songs, albums or artists, in a list or a grid.
+- Searches, sorts and filters by energy, genre and tags.
+- Swipe a song right to play it next. Press and hold to select several songs, then queue them, tag
+  them or add them to a playlist.
+- The three-dot menu opens the song's details: energy, BPM, genre, tags and its energy graph.
+
+### Player
+- Plays in the background, with controls in the notification and on the lock screen.
+- Swipe the cover to change songs. The queue can be reordered, cleared and saved as a playlist.
+- Shuffle, repeat, favorites and a sleep timer.
+- Auto volume (in Settings) turns quiet songs up.
+
+### Playlists
+- Create, rename, reorder and delete playlists. Deleting a playlist never deletes music.
+
+### Song energy graphs (new in 1.3)
+- Pulse listens to every song once and draws how its energy changes from start to end.
+- It suggests the song's **big moment**, for example the start of a solo. The moment can be moved on
+  the graph or typed. A moment the user chose is never replaced by a suggestion.
+- Measuring happens in the background. Settings shows the progress.
+
+### Events
+- An event has a start time, a length, a playlist and an energy curve: calm here, lively there.
+- The **Pivot** is the event's most important second. Pulse plans the songs around it.
+- The plan can be previewed. During the event Pulse can join at the right place, skip, pause and
+  return to the schedule, and move the Pivot.
+- Not finished yet: today the Pivot song *starts* at the Pivot. Making its big moment land there
+  instead is planned.
+
+### Mix test
+- Settings > Mix test joins 3 songs into one file with smooth transitions. It is the first step
+  towards preparing a whole event as one file.
+
+### Keeping data safe
+- Settings > Export library data saves names, tags, playlists and events to a file. It does not
+  contain the music.
+- Restore from file brings them back. It adds what is missing and never deletes anything.
+- Share error log sends crash details to an app the user chooses.
+- **Uninstalling Pulse deletes its playlists and tags.** Export first.
+
+## How it is built
+
+Kotlin, Jetpack Compose (screens), Media3 (playback), Room (database), DataStore (small settings)
+and WorkManager (background work). The code is in
+`app/src/main/java/com/example/pulse_music_player/`:
+
+| Folder | What is in it |
+|---|---|
+| `engine/` | Planning, energy graphs and mixing. Plain Kotlin without Android, so it is easy to test |
+| `audio/` | Reads songs as raw sound, writes M4A files, measures loudness and energy |
+| `playback/` | The playback service, the queue, auto volume and running an event |
+| `data/db/` | Database tables, queries and migrations. `AppContainer` creates the app's shared objects |
+| `data/scan/`, `data/repo/` | Finding music on the phone; reading and changing the library, playlists and events |
+| `data/backup/` | Export and restore |
+| `data/graph/`, `data/mix/` | Measuring the library in the background; making the test mix |
+| `diagnostics/` | The error log |
+| `ui/` | All screens, one folder per area |
+
+### How a song becomes a graph
+1. `SongDecoder` turns the file into raw sound.
+2. `GraphMeter` measures loudness, brightness and the amount of new sound over time.
+3. The three values are saved in the database. `SongEnergy` combines them into 0 to 100 and looks
+   for the big moment, so the formula can be improved without measuring again.
+
+### How a mix is made
+1. Every song is checked for its loudness and for silence at its start and end.
+2. `Mixer` overlaps the songs, fades between them and evens out their volume. `Limiter` prevents
+   distortion.
+3. `M4aWriter` saves the result. Reading, mixing and saving run at the same time on separate
+   threads to save time.
+
+## Build and test
+
+```
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The app is then in `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions runs the same command
+on every push. Tests that need Android are in `app/src/androidTest/` and run on an emulator.
+
+Android only installs an update that is signed with the same key as the installed app. That key is
+kept out of this repository on purpose.

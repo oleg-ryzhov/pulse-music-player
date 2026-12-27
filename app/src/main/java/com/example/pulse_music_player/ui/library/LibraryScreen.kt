@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.ScanState
@@ -72,6 +73,7 @@ fun LibraryScreen(
     tagRepository: TagRepository,
     playlistRepository: PlaylistRepository,
     player: PlayerController,
+    songGraphs: SongGraphs,
     modifier: Modifier = Modifier
 ) {
     // Null until the database answers, so the saved scroll position is not lost.
@@ -417,6 +419,8 @@ fun LibraryScreen(
         details = editingId?.let { id -> tracks?.firstOrNull { it.id == id } },
         playlistRepository = playlistRepository,
         tagRepository = tagRepository,
+        songGraphs = songGraphs,
+        playerController = player,
         onAddClosed = { done ->
             choosingPlaylist = false
             // A single track from a row menu was never in select mode.
@@ -430,6 +434,7 @@ fun LibraryScreen(
     )
 }
 
+/** The line with the number of songs and the result of the last scan. */
 private fun statusText(state: ScanState, shown: Int?, total: Int?): String {
     val count = when {
         shown == null || total == null -> ""
@@ -446,6 +451,7 @@ private fun statusText(state: ScanState, shown: Int?, total: Int?): String {
     return listOf(count, scan).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
+/** One song in the list view. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackRow(
@@ -518,6 +524,7 @@ private fun TrackRow(
     }
 }
 
+/** One song in the grid view. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridCell(

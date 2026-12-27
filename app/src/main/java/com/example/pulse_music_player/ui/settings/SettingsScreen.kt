@@ -34,12 +34,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.audio.AutoVolumeStore
 import com.example.pulse_music_player.data.backup.BackupRepository
+import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.mix.TestMixer
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.diagnostics.ErrorLog
 import com.example.pulse_music_player.playback.PlayerController
 import kotlinx.coroutines.launch
 
+/** The Settings tab. */
 @Composable
 fun SettingsScreen(
     backupRepository: BackupRepository,
@@ -47,6 +49,7 @@ fun SettingsScreen(
     testMixer: TestMixer,
     libraryRepository: LibraryRepository,
     playerController: PlayerController,
+    songGraphs: SongGraphs,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -100,6 +103,8 @@ fun SettingsScreen(
             }
         }
 
+        SongGraphsSection(songGraphs)
+
         MixTestSection(testMixer, libraryRepository, playerController)
 
         DataSections(backupRepository, errorLog)
@@ -118,6 +123,7 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
     Card(modifier = Modifier.fillMaxWidth(), content = content)
 }
 
+/** A settings row that opens something when tapped. */
 @Composable
 internal fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
     ListItem(

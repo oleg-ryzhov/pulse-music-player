@@ -1,6 +1,7 @@
 package com.example.pulse_music_player
 
 import android.net.Uri
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.pulse_music_player.audio.M4aWriter
@@ -147,6 +148,21 @@ class TestMixerTest {
         // Both songs in the middle of the first join.
         val join = levels(6.6)
         assertTrue("$join", join[0] > 0.1 && join[1] > 0.1 && join[2] < 0.02)
+    }
+
+    /** Not a check of the speed, which depends on the device. It is written to the log. */
+    @Test
+    fun logsHowLongAMixTakes() {
+        val song = track(m4a("long.m4a", 440, 60))
+        mixer.start(listOf(song, song, song))
+        val state = runBlocking {
+            withTimeout(300_000) {
+                mixer.state.first { it is MixState.Done || it is MixState.Failed }
+            }
+        }
+        assertTrue("$state $errors", state is MixState.Done)
+        val mix = (state as MixState.Done).mix
+        Log.i("MixSpeed", "${mix.lengthMs} ms of sound made in ${mix.workMs} ms")
     }
 
     @Test

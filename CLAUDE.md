@@ -14,6 +14,8 @@ Local-music player for Android: Kotlin, Compose, Media3, Room, DataStore, WorkMa
 - `engine/` is pure Kotlin with no Android imports, so it can be unit tested on the JVM. Keep it that way, and add tests for changes there.
 - Database changes need a real Room migration. Never use destructive migration: it would wipe the user's tags, playlists and events.
 - No Hilt. Dependencies are wired by hand in `AppContainer`.
+- Always comment the code: a short KDoc on every class and function that isn't obvious, and a reason wherever the code does something unexpected. Plain English.
+- Keep the documentation in step with the app, in the same commit as the change: `README.md` explains the app, `docs/VERSIONS.txt` explains every version in plain words for the user.
 - Do not guess library versions or APIs. Check `gradle/libs.versions.toml` and the current docs.
 
 ## Plan and handoff

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** How far the search for music on the phone is. */
 sealed interface ScanState {
     data object Idle : ScanState
     data object Scanning : ScanState
@@ -26,20 +27,35 @@ sealed interface ScanState {
     data class Failed(val message: String) : ScanState
 }
 
-/** [old] with what the music file says now. Everything Pulse or the user added stays. */
-internal fun refreshed(old: Track, file: Track): Track = old.copy(
-    uri = file.uri,
-    fileTitle = file.fileTitle,
-    fileArtist = file.fileArtist,
-    album = file.album,
-    genre = old.genre ?: file.genre,
-    year = file.year,
-    durationMs = file.durationMs
-)
+/**
+ * [old] with what the music file says now. Everything Pulse or the user added stays, except
+ * a big moment that a file with a new length may not have any more.
+ */
+internal fun refreshed(old: Track, file: Track): Track {
+    val moment = old.dropOffsetMs.takeIf {
+        old.durationMs == file.durationMs ||
+            (old.momentByUser && it != null && it < file.durationMs)
+    }
+    return old.copy(
+        uri = file.uri,
+        fileTitle = file.fileTitle,
+        fileArtist = file.fileArtist,
+        album = file.album,
+        genre = old.genre ?: file.genre,
+        year = file.year,
+        durationMs = file.durationMs,
+        dropOffsetMs = moment,
+        // A moment that was lost here was not removed by the user, so Pulse may suggest one.
+        momentByUser = old.momentByUser && moment == old.dropOffsetMs
+    )
+}
 
+/** Keeps the song list in the database in step with the music files on the phone. */
 class LibraryRepository(
     private val database: PulseDatabase,
-    private val scanner: MediaScanner
+    private val scanner: MediaScanner,
+    /** Called after every successful scan. */
+    private val onScanned: () -> Unit = {}
 ) {
     // Lives as long as the app, so switching tabs or rotating does not cancel a scan.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -55,7 +71,7 @@ class LibraryRepository(
         _scanState.value = ScanState.Scanning
         scope.launch {
             _scanState.value = try {
-                sync()
+                sync().also { onScanned() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -84,6 +100,10 @@ class LibraryRepository(
                 val merged = refreshed(old, file)
                 if (merged != old) {
                     dao.update(merged)
+                    // The music itself changed, so it has to be measured again.
+                    if (merged.durationMs != old.durationMs) {
+                        database.trackGraphDao().delete(old.id)
+                    }
                     updated++
                 }
             }

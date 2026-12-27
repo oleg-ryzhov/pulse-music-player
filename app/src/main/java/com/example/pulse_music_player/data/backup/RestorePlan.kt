@@ -17,6 +17,7 @@ data class CurrentPlaylist(
     val createdAt: Long
 )
 
+/** What restoring needs to know about an event that is already in the app. */
 data class CurrentEvent(
     val id: Long,
     val durationMs: Long,
@@ -27,10 +28,13 @@ data class CurrentEvent(
     val hasVolume: Boolean = false
 )
 
+/** A song that an event plays at a fixed time. */
 data class CurrentPlacedSong(val trackId: Long, val atOffsetMs: Long)
 
+/** An event's Pivot, and whether it still has its song. */
 data class CurrentPivot(val atOffsetMs: Long, val hasDropTrack: Boolean)
 
+/** What to do with one playlist from the file. */
 sealed interface PlaylistStep {
     /** The same playlist is there already, perhaps with more songs. */
     data class Keep(val id: Long) : PlaylistStep
@@ -96,11 +100,13 @@ private fun List<Long>.isWithin(longer: List<Long>): Boolean {
     return next == size
 }
 
+/** Marks a restored playlist whose name is taken, within the longest name allowed. */
 private fun restoredName(name: String, number: Int): String {
     val suffix = if (number == 1) " (restored)" else " (restored $number)"
     return name.take(MAX_PLAYLIST_NAME - suffix.length).trim() + suffix
 }
 
+/** True when [candidate] is [name] with a mark from an earlier restore. */
 private fun isRestoredCopy(candidate: String, name: String): Boolean =
     (1..99).any { restoredName(name, it) == candidate }
 
@@ -109,6 +115,7 @@ private fun freeName(name: String, taken: Set<String>): String =
     if (name !in taken) name
     else generateSequence(1) { it + 1 }.map { restoredName(name, it) }.first { it !in taken }
 
+/** What to do with one event from the file. */
 sealed interface EventStep {
     data object Keep : EventStep
     data object Add : EventStep
@@ -174,9 +181,11 @@ fun BackupEvent.volumeGraph(durationMs: Long): List<BackupVolumePoint> =
 fun mergeTrack(track: Track, saved: BackupTrack, fileGenre: String?): Track {
     val takeEnergy = track.energy == null && saved.energy != null
     val savedMoment = saved.momentMs?.takeIf { it in 0..track.durationMs }
-    // A moment the user chose beats one that was only suggested.
-    val takeMoment = savedMoment != null &&
-        (track.dropOffsetMs == null || (saved.momentByUser && !track.momentByUser))
+    // What the user chose beats a suggestion. Choosing to have no moment counts too.
+    val takeMoment = !track.momentByUser && when {
+        saved.momentByUser -> savedMoment != null || saved.momentMs == null
+        else -> savedMoment != null && track.dropOffsetMs == null
+    }
     return track.copy(
         energy = if (takeEnergy) saved.energy?.coerceIn(0, 100) else track.energy,
         energySource = if (takeEnergy) saved.energySource else track.energySource,

@@ -37,21 +37,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.EnergySource
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.graph.SongGraphs
+import com.example.pulse_music_player.data.graph.toMeasures
 import com.example.pulse_music_player.data.repo.MAX_BPM
 import com.example.pulse_music_player.data.repo.MIN_BPM
+import com.example.pulse_music_player.data.repo.MomentEdit
 import com.example.pulse_music_player.data.repo.TagRepository
 import com.example.pulse_music_player.data.repo.TrackEdit
 import com.example.pulse_music_player.data.repo.parseBpm
 import com.example.pulse_music_player.data.repo.parseTagInput
+import com.example.pulse_music_player.engine.graph.averageEnergy
+import com.example.pulse_music_player.engine.graph.energyGraph
+import com.example.pulse_music_player.engine.graph.suggestMomentMs
+import com.example.pulse_music_player.playback.PlayerController
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Bottom sheet to edit a track's energy, tags, genre and BPM. */
+/** Bottom sheet to edit a track's energy, big moment, tags, genre and BPM. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TrackSheet(
     track: Track,
     tagRepository: TagRepository,
+    songGraphs: SongGraphs,
+    playerController: PlayerController,
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -66,6 +75,16 @@ fun TrackSheet(
     var genreText by remember(track.id) { mutableStateOf(track.genre ?: "") }
     var tagText by remember(track.id) { mutableStateOf("") }
 
+    val graph by remember(track.id) { songGraphs.graph(track.id) }.collectAsState(initial = null)
+    val measuredEnergy = remember(graph) {
+        graph?.let { averageEnergy(energyGraph(it.toMeasures())) }
+    }
+    val suggestedMs = remember(graph) { graph?.let { suggestMomentMs(it.toMeasures()) } }
+    // Null while the user changed nothing: the song's own values are shown, also when the
+    // analysis finds a moment while the sheet is open, and saving leaves them alone.
+    var moment by remember(track.id) { mutableStateOf<MomentEdit?>(null) }
+    var momentValid by remember(track.id) { mutableStateOf(true) }
+
     LaunchedEffect(track.id) {
         tags = tagRepository.tagsFor(track.id).map { it.name }
     }
@@ -77,7 +96,7 @@ fun TrackSheet(
     }
 
     val bpm = parseBpm(bpmText)
-    val canSave = tags != null && bpm.valid
+    val canSave = tags != null && bpm.valid && momentValid
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -105,6 +124,8 @@ fun TrackSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = when {
+                        current == null && measuredEnergy != null ->
+                            "Energy: not set (Pulse measured $measuredEnergy)"
                         current == null -> "Energy: not set (counts as 50)"
                         energySource == EnergySource.USER -> "Energy: $current (set by you)"
                         else -> "Energy: $current (from file)"
@@ -120,12 +141,26 @@ fun TrackSheet(
                 ) { Text("Clear") }
             }
             Slider(
-                value = (current ?: 50).toFloat(),
+                value = (current ?: measuredEnergy ?: 50).toFloat(),
                 onValueChange = {
                     energy = it.roundToInt()
                     energySource = EnergySource.USER
                 },
                 valueRange = 0f..100f
+            )
+
+            val edit = moment
+            SongGraphSection(
+                track = track,
+                graph = graph,
+                energy = current.takeIf { energySource == EnergySource.USER },
+                momentMs = if (edit != null) edit.ms else track.dropOffsetMs,
+                momentByUser = edit?.byUser ?: track.momentByUser,
+                suggestedMs = suggestedMs,
+                onMoment = { moment = MomentEdit(it, byUser = true) },
+                onUseSuggestion = { moment = MomentEdit(suggestedMs, byUser = false) },
+                onPlayFrom = { playerController.playFrom(track, it) },
+                onValid = { momentValid = it }
             )
 
             // Tags
@@ -212,7 +247,8 @@ fun TrackSheet(
                                     // bring the file's genre back. Null means never set.
                                     genre = genreText.trim().ifEmpty {
                                         if (track.genre == null) null else ""
-                                    }
+                                    },
+                                    moment = moment
                                 ),
                                 tagNames = finalTags
                             )

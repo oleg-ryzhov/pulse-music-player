@@ -40,6 +40,7 @@ private val audioPermission: String
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
 
+/** True when Android lets Pulse read the music files. */
 private fun Context.hasAudioPermission(): Boolean =
     checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED
 
@@ -75,6 +76,7 @@ fun LibraryGate(modifier: Modifier = Modifier) {
             container.tagRepository,
             container.playlistRepository,
             container.playerController,
+            container.songGraphs,
             modifier
         )
         return

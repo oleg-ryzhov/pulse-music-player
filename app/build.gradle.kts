@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.pulse_music_player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,6 +33,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Android runs debuggable apps without most of its optimizations, and making the
+            // mix is heavy work. Set this to true for a while to use Android Studio's debugger.
+            isDebuggable = false
+        }
         release {
             optimization {
                 enable = true

@@ -14,20 +14,20 @@ class MixTextTest {
     @Test
     fun resultLineHasLengthSizeAndWorkTime() {
         assertEquals(
-            "12:34 long, 23.6 MB, made in 0:41",
-            resultLine(754_000, 23_600_000, 41_000)
+            "12:34 long, 23.6 MB, made in 0:41 (checking 0:15, mixing 0:26)",
+            resultLine(754_000, 23_600_000, 15_000, 41_000)
         )
         assertEquals(
-            "1:02:03 long, 119.1 MB, made in 3:05",
-            resultLine(3_723_000, 119_100_000, 185_000)
+            "1:02:03 long, 119.1 MB, made in 3:05 (checking 1:05, mixing 2:00)",
+            resultLine(3_723_000, 119_100_000, 65_000, 185_000)
         )
     }
 
     @Test
-    fun estimateScalesToFourHours() {
-        // A tenth of an hour, so everything is forty times as much.
+    fun estimateScalesToThreeHours() {
+        // A tenth of an hour, so everything is thirty times as much.
         assertEquals(
-            "A 4-hour mix would take about 13 min and 460 MB",
+            "A 3-hour mix would take about 10 min and 345 MB",
             eventEstimate(360_000, 11_500_000, 19_500)
         )
     }
@@ -35,7 +35,7 @@ class MixTextTest {
     @Test
     fun estimateNeverSaysZeroMinutes() {
         assertEquals(
-            "A 4-hour mix would take about 1 min and 400 MB",
+            "A 3-hour mix would take about 1 min and 300 MB",
             eventEstimate(360_000, 10_000_000, 0)
         )
     }

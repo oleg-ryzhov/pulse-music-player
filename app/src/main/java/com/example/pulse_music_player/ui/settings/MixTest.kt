@@ -178,6 +178,7 @@ internal fun MixTestSection(mixer: TestMixer, library: LibraryRepository, player
     }
 }
 
+/** Shows a short message at the bottom of the screen. */
 private fun Context.toast(text: String) {
     Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
 }
@@ -276,6 +277,7 @@ private fun Working(onCancel: () -> Unit, progress: @Composable () -> Unit) {
     OutlinedButton(onClick = onCancel) { Text("Cancel") }
 }
 
+/** Stops the screen from turning off while this is shown. */
 @Composable
 private fun KeepScreenOn() {
     val view = LocalView.current
@@ -285,6 +287,7 @@ private fun KeepScreenOn() {
     }
 }
 
+/** The finished mix, with buttons to play it and to save a copy. */
 @Composable
 private fun MixResult(
     mix: TestMix,
@@ -339,7 +342,7 @@ private fun MixResult(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(resultLine(mix.lengthMs, mix.sizeBytes, mix.workMs))
+        Text(resultLine(mix.lengthMs, mix.sizeBytes, mix.checkMs, mix.workMs))
         eventEstimate(mix.lengthMs, mix.sizeBytes, mix.workMs)?.let { Text(it) }
 
         mix.joinsMs.zip(mix.titles.zipWithNext()).forEach { (join, titles) ->

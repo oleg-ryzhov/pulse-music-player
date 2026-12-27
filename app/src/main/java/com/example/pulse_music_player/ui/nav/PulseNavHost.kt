@@ -12,6 +12,7 @@ import com.example.pulse_music_player.ui.library.LibraryGate
 import com.example.pulse_music_player.ui.playlists.PlaylistsScreen
 import com.example.pulse_music_player.ui.settings.SettingsScreen
 
+/** The tabs at the bottom of the screen. */
 enum class PulseTab(val label: String, val icon: ImageVector) {
     Library("Library", PulseIcons.Library),
     Playlists("Playlists", PulseIcons.Playlists),
@@ -19,6 +20,7 @@ enum class PulseTab(val label: String, val icon: ImageVector) {
     Settings("Settings", PulseIcons.Settings)
 }
 
+/** Shows the screen of the chosen tab, and connects the screens to the data they need. */
 @Composable
 fun PulseNavHost(
     selected: PulseTab,
@@ -35,6 +37,7 @@ fun PulseNavHost(
                 container.libraryRepository,
                 container.tagRepository,
                 container.playerController,
+                container.songGraphs,
                 modifier
             )
             PulseTab.Events -> EventsScreen(
@@ -48,6 +51,7 @@ fun PulseNavHost(
                 container.testMixer,
                 container.libraryRepository,
                 container.playerController,
+                container.songGraphs,
                 modifier
             )
         }

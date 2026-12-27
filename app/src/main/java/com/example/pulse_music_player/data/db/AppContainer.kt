@@ -4,6 +4,8 @@ import com.example.pulse_music_player.playback.EventConductor
 import android.content.Context
 import com.example.pulse_music_player.data.backup.BackupRepository
 import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.data.graph.SongGraphs
+import com.example.pulse_music_player.data.mix.MixState
 import com.example.pulse_music_player.data.mix.TestMixer
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.LibraryRepository
@@ -12,6 +14,7 @@ import com.example.pulse_music_player.data.repo.TagRepository
 import com.example.pulse_music_player.data.scan.MediaScanner
 import com.example.pulse_music_player.diagnostics.ErrorLog
 import com.example.pulse_music_player.playback.PlayerController
+import kotlinx.coroutines.flow.first
 
 /** Hand-written dependency holder (no Hilt). Repositories get added here in later sessions. */
 class AppContainer(context: Context) {
@@ -27,7 +30,17 @@ class AppContainer(context: Context) {
     val eventDao get() = database.eventDao()
 
     val libraryRepository: LibraryRepository by lazy {
-        LibraryRepository(database, MediaScanner(appContext.contentResolver))
+        LibraryRepository(database, MediaScanner(appContext.contentResolver)) { songGraphs.start() }
+    }
+
+    val songGraphs: SongGraphs by lazy {
+        SongGraphs(
+            appContext, database,
+            waitForTurn = {
+                testMixer.state.first { it !is MixState.Checking && it !is MixState.Mixing }
+            },
+            onError = errorLog::record
+        )
     }
 
     val backupRepository: BackupRepository by lazy {

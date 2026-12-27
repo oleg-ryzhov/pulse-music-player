@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.pulse_music_player.data.db.PlaylistSummary
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistEntry
 import com.example.pulse_music_player.data.repo.PlaylistRepository
@@ -72,6 +73,7 @@ fun PlaylistDetailScreen(
     library: LibraryRepository,
     tagRepository: TagRepository,
     player: PlayerController,
+    songGraphs: SongGraphs,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -273,6 +275,8 @@ fun PlaylistDetailScreen(
         details = detailsId?.let { id -> order.firstOrNull { it.track.id == id }?.track },
         playlistRepository = repository,
         tagRepository = tagRepository,
+        songGraphs = songGraphs,
+        playerController = player,
         onAddClosed = { done ->
             addIds = null
             if (done) stopSelecting()
@@ -367,6 +371,7 @@ private class DragReorder(
     }
 }
 
+/** One song in the playlist. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryRow(

@@ -1,0 +1,76 @@
+PULSE: VERSION HISTORY
+======================
+
+What changed in every version, newest first.
+The version number is shown in Android under Settings > Apps > Pulse.
+
+
+VERSION 1.3  (December 27, 2026, in progress)
+---------------------------------------------
+Main change: Pulse knows how the energy of each song changes.
+
+New
+- Song details show an energy graph from the start of the song to its end.
+- Pulse suggests each song's big moment. You can move it on the graph, type it,
+  remove it, or listen from 5 seconds before it.
+- Songs are measured in the background. Settings shows how many are done.
+
+Better
+- The mix test works faster. It reads, mixes and saves at the same time, and
+  Android now runs the app's code at full speed.
+- The mix test shows how long the checking and the mixing took.
+- Measuring songs waits while a mix is being made.
+
+Fixed
+- Restoring a file no longer brings back a big moment that you removed.
+
+
+VERSION 1.2  (December 27, 2026)
+--------------------------------
+Main change: the first test of joining songs smoothly.
+
+New
+- Settings > Mix test joins 3 songs into one file. The songs overlap by
+  6 seconds and are evened out to the same volume.
+- The mix can be played in the app or saved as a copy.
+
+Known problem
+- Making a mix is slow. Version 1.3 works on this.
+
+
+VERSION 1.1  (December 27, 2026)
+--------------------------------
+Main change: the database is ready for the event features.
+
+New
+- Room in the database for custom names, energy graphs, songs placed at a fixed
+  time and volume changes. Most of this has no screens yet.
+
+Better
+- Updating the app keeps all data. Before this version, a change to the database
+  could have deleted it.
+- Export and restore also cover the new data, except the graphs, because those
+  can be measured again.
+
+
+VERSION 1.0  (December 9 to 27, 2026)
+-------------------------------------
+The first version. It kept the number 1.0 while it was being built, so it is
+listed here by date.
+
+December 27
+- Export library data, restore from a file, and share the error log.
+
+December 22 to 24
+- Events: the energy curve editor, the Pivot editor, the plan preview and
+  running an event live, including moving the Pivot during the event.
+- Player: favorites, sleep timer, shuffle, repeat, swipes, cover art, a queue
+  that can be edited, and views for albums and artists.
+
+December 12 to 14
+- Playlists, filters, tagging several songs at once, the first event planner
+  and auto volume.
+
+December 9 to 11
+- The app with its four tabs, the music scanner, background playback, the
+  library with search and sorting, Now Playing, and the song details editor.

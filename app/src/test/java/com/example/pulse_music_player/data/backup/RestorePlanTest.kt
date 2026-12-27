@@ -247,6 +247,15 @@ class RestorePlanTest {
         assertEquals(1L, mergeTrack(suggested, saved, "Pop").dropOffsetMs)
         val mine = suggested.copy(momentByUser = true)
         assertEquals(1L, mergeTrack(mine, saved.copy(momentByUser = true), "Pop").dropOffsetMs)
+
+        // Removing the moment is a choice too, in the app and in the file.
+        val removed = track.copy(dropOffsetMs = null, momentByUser = true)
+        assertEquals(removed.dropOffsetMs, mergeTrack(removed, saved, "Pop").dropOffsetMs)
+        val none = mergeTrack(suggested, saved.copy(momentMs = null, momentByUser = true), "Pop")
+        assertEquals(null to true, none.dropOffsetMs to none.momentByUser)
+        // A moment outside the song is a mistake, not a removal.
+        val outside = saved.copy(momentMs = track.durationMs + 1, momentByUser = true)
+        assertEquals(1L, mergeTrack(suggested, outside, "Pop").dropOffsetMs)
     }
 
     @Test

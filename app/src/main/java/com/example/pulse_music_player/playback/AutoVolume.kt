@@ -9,7 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.example.pulse_music_player.audio.AutoVolumeStore
-import com.example.pulse_music_player.audio.LoudnessAnalyzer
+import com.example.pulse_music_player.audio.SongMeter
 import com.example.pulse_music_player.audio.boostMillibels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,7 +30,7 @@ class AutoVolume(
     private val scope: CoroutineScope
 ) : Player.Listener {
     private val store = AutoVolumeStore(context)
-    private val analyzer = LoudnessAnalyzer(context)
+    private val meter = SongMeter(context)
 
     private var enabled = false
     private var enhancer: LoudnessEnhancer? = null
@@ -103,7 +103,7 @@ class AutoVolume(
     private suspend fun measure(item: MediaItem): Double? {
         if (item.mediaId in unreadable) return null
         val uri = item.localConfiguration?.uri ?: return null
-        val loudness = analyzer.loudnessDb(uri)
+        val loudness = meter.loudnessDb(uri)
         if (loudness == null) {
             unreadable.add(item.mediaId)
         } else {
