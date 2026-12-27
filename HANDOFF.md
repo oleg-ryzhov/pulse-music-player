@@ -3,10 +3,14 @@
 ## CURRENT STATUS (Dec 27)
 - **The plan is now `docs/new-year-plan.md`.** `[DECIDED]` The update blocks below are history; where they disagree with it, the plan wins.
 - Goal: a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
-- Build: on this PC, `testDebugUnitTest assembleDebug` passed on Dec 27 at `bb82a5f`, 93 tests, 0 failed.
+- **Package A (export and restore) is written**, plus "Share error log" in Settings, because the phone has no USB debugging. Code: `data/backup/`, `diagnostics/ErrorLog.kt`, `ui/settings/DataSettings.kt`. Database version is still 1.
+- Checked on Dec 27: 147 unit tests and 8 emulator tests, 0 failed, including export, losing the database, and restore. Export and restore were also done by hand on the emulator (Android 16). Not yet tried on the user's phone.
+- Emulator on this laptop: start it with `-no-snapshot` (its saved state hangs) and turn off the Google apps in it, or it overloads and Android kills the tests.
+- The phone's Pulse was built on the Chromebook. Builds use `pulse-debug.keystore` in the project root when it is there (ignored by Git), so they install as an update. Without that key the phone refuses them.
+- Gradle filter trap: `--tests "*settings*"` is expanded to `settings.gradle.kts` by the Windows wrapper and silently matches nothing. Use the class name.
 - Not tested: no phone results are recorded for anything since S13, including events, auto volume, the Pivot and the everyday player features.
-- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited; there is no export; `PulseDatabase` still allows destructive migration.
-- **Next: package A, export and restore, on the unchanged database.** Then B (database version 2) and C1 (mix test with 3 songs).
+- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited; `PulseDatabase` still allows destructive migration.
+- **Next: the user installs this build, exports, and keeps the file outside the phone.** Only then B (database version 2) and C1 (mix test with 3 songs).
 - Do not uninstall Pulse from the phone before its data is exported.
 
 ## UPDATE (Dec 23, check and polish)

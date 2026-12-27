@@ -6,6 +6,15 @@ import android.os.Build
 import android.provider.MediaStore
 import com.example.pulse_music_player.data.db.Track
 
+/** How a music file is stored on the phone, and the genre written in it. */
+data class FileDetails(
+    val fileName: String?,
+    /** Such as "Music/Rock/". */
+    val folder: String?,
+    val sizeBytes: Long?,
+    val genre: String?
+)
+
 /** Reads music files from MediaStore. The caller must hold the audio permission. */
 class MediaScanner(private val resolver: ContentResolver) {
 
@@ -60,6 +69,43 @@ class MediaScanner(private val resolver: ContentResolver) {
                 )
             }
             tracks
+        }
+    }
+
+    /** MediaStore id to file details, for every audio file the phone knows. */
+    fun fileDetails(): Map<Long, FileDetails> {
+        // Before API 29 there is no folder column, only the full path.
+        val hasFolder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        @Suppress("DEPRECATION")
+        val pathColumn =
+            if (hasFolder) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+        val hasGenre = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val projection = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(MediaStore.Audio.Media.DISPLAY_NAME)
+            add(pathColumn)
+            add(MediaStore.Audio.Media.SIZE)
+            if (hasGenre) add(MediaStore.Audio.Media.GENRE)
+        }.toTypedArray()
+        val cursor = resolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, null, null, null
+        ) ?: error("The phone's media library did not respond")
+
+        return cursor.use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    val path = c.getString(2)
+                    put(
+                        c.getLong(0),
+                        FileDetails(
+                            fileName = c.getString(1),
+                            folder = if (hasFolder) path else path?.substringBeforeLast('/'),
+                            sizeBytes = c.getLong(3).takeIf { it > 0 },
+                            genre = if (hasGenre) clean(c.getString(4)) else null
+                        )
+                    )
+                }
+            }
         }
     }
 

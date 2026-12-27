@@ -61,6 +61,12 @@ interface TagDao {
     )
     fun observeTrackTagNames(): Flow<List<TrackTagName>>
 
+    @Query(
+        "SELECT track_tags.trackId AS trackId, tags.name AS name FROM track_tags " +
+                "INNER JOIN tags ON tags.id = track_tags.tagId ORDER BY tags.name"
+    )
+    suspend fun allTrackTagNames(): List<TrackTagName>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addToTrack(link: TrackTag)
 
@@ -103,6 +109,12 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlists ORDER BY createdAt")
     fun observeAll(): Flow<List<Playlist>>
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt, id")
+    suspend fun getAll(): List<Playlist>
+
+    @Query("SELECT * FROM playlist_items ORDER BY position, id")
+    suspend fun allItems(): List<PlaylistItem>
 
     @Insert
     suspend fun insertItem(item: PlaylistItem): Long
@@ -156,6 +168,9 @@ interface EventDao {
 
     @Query("SELECT * FROM events ORDER BY startAt IS NULL, startAt")
     fun observeAll(): Flow<List<Event>>
+
+    @Query("SELECT * FROM events ORDER BY createdAt, id")
+    suspend fun getAll(): List<Event>
 
     // Curve points
     @Insert

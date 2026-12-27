@@ -42,7 +42,11 @@ fun PulseNavHost(
                 container.playlistRepository,
                 modifier
             )
-            PulseTab.Settings -> SettingsScreen(modifier)
+            PulseTab.Settings -> SettingsScreen(
+                container.backupRepository,
+                container.errorLog,
+                modifier
+            )
         }
     }
 }

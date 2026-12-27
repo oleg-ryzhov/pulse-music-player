@@ -20,6 +20,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The phone's Pulse was built on another computer. With that computer's debug key here,
+    // new builds install as updates. The key is not in Git; without it the usual key is used.
+    val sharedDebugKey = rootProject.file("pulse-debug.keystore")
+    if (sharedDebugKey.exists()) {
+        signingConfigs.getByName("debug") {
+            storeFile = sharedDebugKey
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             optimization {
@@ -54,6 +66,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.org.json) // Android has it built in; plain unit tests do not.
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

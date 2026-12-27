@@ -33,10 +33,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.audio.AutoVolumeStore
+import com.example.pulse_music_player.data.backup.BackupRepository
+import com.example.pulse_music_player.diagnostics.ErrorLog
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    backupRepository: BackupRepository,
+    errorLog: ErrorLog,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val store = remember { AutoVolumeStore(context) }
     val enabled = remember { store.enabled }
@@ -87,12 +93,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 )
             }
         }
+
+        DataSections(backupRepository, errorLog)
     }
 }
 
 /** A titled card holding related rows. */
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
@@ -103,7 +111,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
+internal fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title) },
@@ -115,7 +123,7 @@ private fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
 
 /** Rows take the card's background instead of their own. */
 @Composable
-private fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+internal fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** Some phones lack a settings screen. Do not crash if it is missing. */
 private fun Context.open(intent: Intent) {

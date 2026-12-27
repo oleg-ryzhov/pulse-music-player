@@ -9,5 +9,6 @@ class PulseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.errorLog.install()
     }
 }
