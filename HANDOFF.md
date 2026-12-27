@@ -1,4 +1,13 @@
-# Pulse: Project Handoff (updated Dec 23, 2026, everyday player features)
+# Pulse: Project Handoff (updated Dec 27, 2026, New Year plan)
+
+## CURRENT STATUS (Dec 27)
+- **The plan is now `docs/new-year-plan.md`.** `[DECIDED]` The update blocks below are history; where they disagree with it, the plan wins.
+- Goal: a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
+- Build: on this PC, `testDebugUnitTest assembleDebug` passed on Dec 27 at `bb82a5f`, 93 tests, 0 failed.
+- Not tested: no phone results are recorded for anything since S13, including events, auto volume, the Pivot and the everyday player features.
+- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited; there is no export; `PulseDatabase` still allows destructive migration.
+- **Next: package A, export and restore, on the unchanged database.** Then B (database version 2) and C1 (mix test with 3 songs).
+- Do not uninstall Pulse from the phone before its data is exported.
 
 ## UPDATE (Dec 23, check and polish)
 - Fixed: queue drag used an outdated list after an earlier move (`QueueScreen.kt`).
@@ -13,7 +22,7 @@
 - `[ASSUMED]`: a move applies to the running event only and is not saved (Join live again uses the saved time). No move within 10 s of the Pivot or while paused.
 - Modified: `engine/PivotPlanner.kt`, `engine/Schedule.kt`, `playback/EventConductor.kt`, `playback/PlayerController.kt`, `ui/events/LivePanel.kt`, `ui/events/PlanPreview.kt`, `engine/ScheduleTest.kt`, `HANDOFF.md`.
 - Checked: 36 engine tests pass with Kotlin 2.2.10 (JUnit stand-in). The playback and UI changes are not compiled.
-- Next: push, check the Actions build, test on the phone. Then S23 (timing), S29 (Pivot sounds).
+- Next: replaced by `docs/new-year-plan.md`.
 
 ## UPDATE (Dec 23)
 - User: by Dec 24 the app must work as a very good everyday music player; events are secondary.
@@ -85,10 +94,10 @@
 - `[DECIDED]` Pivot moves earlier. New order after a successful build: S16, S20, S21, S19, S22 + S22b, S23, then S18, S29.
 - `[DECIDED]` (left to the AI) Late join starts mid-track, at the point the clock says. Skip starts the next track and re-plans the rest; the Pivot stays on time and the skipped track is not reused.
 - `[DECIDED]` Everything wanted must be finished before New Year; the app gets little use afterwards, so the post-New-Year list may never be built.
-- `[OPEN]` Per-track graphs (volume, speed, effects) requested. AI proposal, not confirmed: volume graph only, as an optional extra if a full event with a Pivot works on the phone by Dec 27; drop speed and effects.
+- `[DECIDED Dec 27: volume graph only, first to be cut; no speed or effects]` Per-track graphs (volume, speed, effects) requested. AI proposal, not confirmed: volume graph only, as an optional extra if a full event with a Pivot works on the phone by Dec 27; drop speed and effects.
 - State of the code: GitHub `main` is at `310c522` (S13). S14, S15, S17 and auto volume are only in the zip and are NOT built or tested. Build them before any new session. Then continue in the order above.
 - `[OPEN]` "Regenerate": AI proposes treating energies within 5 as ties (S20).
-- `[OPEN]` Pivot sounds: AI proposes generating its own short clips as audio files.
+- `[DECIDED Dec 27: dropped]` Pivot sounds: AI proposed generating its own short clips as audio files.
 - Event playback is started by the user pressing Start with the app open (Android 17 background audio rule).
 
 ## UPDATE (Auto volume and settings cleanup, Dec 13 chat)
@@ -253,14 +262,14 @@
 
 ## 0. Instructions for the AI reading this
 
-1. **Do not restart planning.** The plan is set. Continue from Section 9 (session plan). Take the next session from the UPDATE block at the top.
+1. **Do not restart planning.** The plan is set. Continue from `docs/new-year-plan.md`. The CURRENT STATUS block at the top names the next step.
 2. **Respect the tags.** `[DECIDED]` = confirmed by the user. `[ASSUMED]` = assumed and not contradicted; confirm if it matters. `[OPEN]` = unresolved; ask one question at a time.
 3. **You cannot build or run the app.** Write code as **complete files** the user pastes into Android Studio, builds, and tests on a real phone. The user reports results back.
 4. **Standing rule for code replies:** list every file as **new**, **modified**, or **unchanged**. Max about 5 files and about 600 lines per session. If a task is bigger, split it and say so.
 5. **Complete files only.** No diffs, no "rest unchanged" placeholders.
 6. **Do not invent library versions or APIs.** Use what the user's template and `libs.versions.toml` contain. If unsure about an API, say so and choose the conservative option.
 7. **Be honest about risk.** Flag hard parts early and propose the documented fallback.
-8. **Keep the scope.** New ideas go to the post-New-Year list (Section 5.3) unless the user swaps something in.
+8. **Keep the scope.** Nothing is planned after New Year, so a new idea needs the user to swap something out, or it is dropped.
 9. **Never ask more than one question per reply.**
 10. **Account and restriction boundaries.** Do not sign in to any account on the user's behalf, do not handle or request passwords or API keys, and do not help get around school or device restrictions. Suggest the user do sign-ins and key creation themselves on a device they are allowed to use.
 11. **Keep replies short.** The user has limited AI usage and limited time. Prefer one focused deliverable per reply.
@@ -282,7 +291,7 @@
 
 ## 2. Current status
 
-See the UPDATE block at the top.
+See the CURRENT STATUS block at the top.
 
 ---
 
@@ -309,17 +318,19 @@ See the UPDATE block at the top.
 | Local files only | `[DECIDED]` | No streaming. |
 | Deadline New Year's Eve | `[DECIDED]` | Pivot last. Dec 30 is feature freeze. |
 | Feature cut for now | `[DECIDED]` | See Section 5.3. |
-| AI features in v1 | `[DECIDED]` as post-New-Year | No AI in the core build. |
-| AI workflow (agent loop) | `[OPEN]` | Blocked on the school device. Needs a personal computer, which is unconfirmed. Without it, the user pastes files from chat by hand. |
+| AI features | `[DECIDED]` none built in | Song graphs use an algorithm. Leftover names can be copied to an AI chat by hand. |
+| AI workflow (agent loop) | `[DECIDED]` | Claude Code on the personal Windows PC edits, builds and tests. |
 | Name of the Pivot feature | `[ASSUMED]` | "Pivot". Alternatives discussed: twist point, aura point. |
-| Auto DJ meaning | `[OPEN]` | Post-New-Year. Mixing plus synthesized effects, or generated songs? Ask later. |
-| Static vs living feeds | `[OPEN]` | Post-New-Year. |
-| Energy values | `[DECIDED]` | Manual energy (0 to 100) per track for v1. AI energy is post-New-Year. |
+| Auto DJ | `[DECIDED]` dropped | The final mix covers what the event needs. |
+| Static vs living feeds | `[DECIDED]` dropped | No work after New Year. |
+| Energy values | `[DECIDED]` | An automatic graph per song. A manual value can still adjust it. |
 | Phone Android version | `[DECIDED]` | Android 17. |
 
 ---
 
 ## 5. Scope
+
+**Added on Dec 27** `[DECIDED]`: export and restore, song graphs, Pivot alignment to a song's moment, placed songs, final mix, mass rename, editable title and artist, 8 templates. Details in `docs/new-year-plan.md`.
 
 ### 5.1 In v1 (must ship by Dec 31)
 
@@ -333,33 +344,25 @@ See the UPDATE block at the top.
 - **Events:** pool (a playlist), start time, duration, rules-lite, energy curve (simple), a planned tracklist with timestamps.
 - Event playback: queue follows the plan, joins at the right point if opened late, skip re-plans the rest.
 - Live screen: countdown, current and next track, skip.
-- **Pivot (last):** one clock time per event. Backward planning puts the drop track on the exact time. Pivot editor. Pivot timing on a real phone. Bundled audio clips for riser, impact, and countdown ticks.
+- **Pivot (last):** one clock time per event. Backward planning puts the drop track on the exact time. Pivot editor. Pivot timing on a real phone.
 - Rehearsal mode: starts an event with a Pivot a few minutes away, for testing.
 - Basic theme (light and dark only).
 
 ### 5.2 Fallbacks (in order)
 
-1. **Level B:** if exact event timing isn't working by Dec 21, the planner orders the tracks and the app plays them with a countdown. No clock-anchored timing.
-2. **Pivot off:** if the Pivot isn't reliable by Dec 29, ship without it. The user starts the drop track by hand at midnight.
-3. **Level C:** player and playlists only. Last resort.
+1. **Live playback with fades** if the mixer does not work by the end of Dec 28.
+2. **Pivot off** if the Pivot isn't reliable by Dec 29. The user starts the Pivot song by hand.
+3. **Plain playlist** in the planned order. Last resort.
 
-### 5.3 Post-New-Year (not in v1)
+### 5.3 Not planned
 
-- Dual-player crossfade and tempo nudge (Auto DJ layers)
-- BPM detection from audio
-- Synthesized sound effects (use bundled clips for v1)
-- AI track tagging through OpenRouter or Gemini
-- AI Builder (feed building from filters and vibe)
-- Recipes and text briefs
-- Gap analysis and suggester
-- Wishlist suggestions from outside the library
-- Deep customization: row fields, tag-group editor, tab order, swipe actions, backup and restore
-- Living feeds
-- Generated audio
+There is no work after New Year `[DECIDED]`. Dropped: several Pivots, speed graph, built-in LLM features, Pivot sound effects, live crossfade, skipping inside the mix, AI Builder, recipes, gap analysis, wishlist suggestions, living feeds, generated audio, deep customization.
 
 ---
 
 ## 6. Event and Pivot design (v1)
+
+This section describes the code as it was on Dec 27. `docs/new-year-plan.md` packages C, D and E change 6.1, 6.3, 6.4 and 6.5.
 
 ### 6.1 Feel profile per track (v1)
 
@@ -389,11 +392,6 @@ A playlist is an ordered list of tracks. An event has a **pool** (a playlist), a
 - Prebuffer the next track at least 20 seconds ahead.
 - Exact alarm (`SCHEDULE_EXACT_ALARM`) is an optional backup trigger.
 - Target: the drop lands within about ±1 second in rehearsal.
-
-### 6.6 Pivot sounds (S29)
-
-- Use **bundled short audio clips**, not synthesis: riser (build-up), impact (drop), countdown ticks (last 10 seconds). Keep clips small, a few seconds each.
-- Clips are optional. Pivot works without them.
 
 ---
 
@@ -437,7 +435,8 @@ A playlist is an ordered list of tracks. An event has a **pool** (a playlist), a
 
 ### 8.3 Schema discipline
 
-- Destructive migration is allowed **until Dec 15** (checkpoint C1). After that, changes need a real migration and exported schema JSON. Planned schema version: **1** for all tables in S03 and S13. Do not add tables after Dec 16 unless unavoidable.
+- Destructive migration is no longer allowed. The code still permits it until package B of `docs/new-year-plan.md` removes it.
+- One planned change: version 1 to 2, with a real migration and exported schema JSON. Export the user's data first.
 
 ### 8.4 Dependencies
 
@@ -448,33 +447,7 @@ A playlist is an ordered list of tracks. An event has a **pool** (a playlist), a
 
 ## 9. Session plan
 
-Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
-
-| Date | Sessions | Focus |
-|---|---|---|
-| Dec 9 | S01 (by hand, the user), S02 | Project, dependencies, permissions, git init, launches on phone |
-| Dec 10 | S02, S03 | App shell with four tabs; database with all tables |
-| Dec 11 | S04, S05 | Library scanner; background playback service |
-| Dec 12 | S06, S07 | Library screen; mini-player and Now Playing |
-| Dec 13 | S08, S09 | Playback hardening; track detail editor |
-| Dec 14 | S10, S11 | Playlists; filters and bulk tagging |
-| Dec 15 | C1 | Checkpoint: 30 minutes of screen-off playback. Fix day. Last day for destructive schema changes |
-| Dec 16 | S13, S14 | Event repository; scoring and planning helpers with unit tests |
-| Dec 17 | S15, S17 | Forward planner (no Pivot yet); event list and editor |
-| Dec 18 | S18, S20 | Energy curve editor; plan preview |
-| Dec 19 | S21 | Event playback: queue follows the plan, late join |
-| Dec 20 | S22 | Live screen: countdown, skip re-plans |
-| Dec 21 | C2 | Checkpoint: a full event plays through with a skip. Decision point for Level B |
-| Dec 22 | Buffer | Core app done. Fixes only |
-| Dec 23 | S16 | Backward planner: drop track on the exact time, gap closing |
-| Dec 24 | S19 | Pivot editor |
-| Dec 25 | Off | Christmas |
-| Dec 26 | S22b, S23 | Pivot controls on Live screen; timing reliability on a real phone |
-| Dec 27 | S29 | Pivot sound clips (riser, impact, ticks) |
-| Dec 28 | Rehearsals | Three trials: screen on, screen off, battery saver. Fix the worst |
-| Dec 29 | S37, S38 | Device test pass; timing and battery fixes. Pivot-off decision if needed |
-| Dec 30 | S40, S41 | **Feature freeze.** Polish, then release APK. Full dress rehearsal |
-| Dec 31 | None | No code changes. Run the real event |
+Replaced on Dec 27 by `docs/new-year-plan.md`. The old schedule is in the Git history.
 
 ---
 
@@ -579,29 +552,7 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 - Goal: show time to Pivot; buttons to move the Pivot ±1 or ±5 minutes; re-plan after changes.
 - Touches: `LiveScreen.kt`.
 
-### S23 · Timing reliability (risk: high)
-- Goal: drift checks at T-60, T-30, T-10 with corrective fade; prebuffer next track 20 seconds ahead; optional exact-alarm backup; rehearsal mode (event with a Pivot 3 minutes away).
-- New: `playback/PivotTiming.kt`, `ui/settings/RehearsalToggle.kt`. Touches: `EventConductor.kt`, `PlaybackService.kt`.
-- Verify on a real phone: three trials, one with screen off and battery saver. Drop within about ±1 second.
-
-### S29 · Pivot sounds
-- Goal: play bundled clips (riser during build-up, impact at the Pivot, ticks in the last 10 seconds). Clips are optional.
-- New: `audio/PivotSounds.kt`, clips in `res/raw/`. Touches: `EventConductor.kt`, `PivotEditor` style options.
-
-### Rehearsals (Dec 28, no code unless fixing)
-- Three Pivot trials, logged in a short table in `HANDOFF.md`: screen on, screen off, battery saver.
-
-### S37 · Device test pass
-- Run the scenario list on the phone; log failures; fix the worst.
-
-### S38 · Timing and battery fixes
-- Repeat the Pivot trials with screen off, battery saver, and a phone call mid-event.
-
-### S40 · Polish
-- Empty states, first-run text (permissions), error messages, app icon, About screen.
-
-### S41 · Release
-- Release build (R8 if it's stable; otherwise debug APK), signed build, installed on the phone, final `HANDOFF.md`, tag `v1.0`.
+The unfinished cards S23, S29, S37, S38, S40 and S41 were replaced by `docs/new-year-plan.md`.
 
 ---
 
@@ -626,21 +577,18 @@ Sessions are one focused deliverable each, paste-and-test. About 2 to 3 per day.
 | Tag data is thin | Manual tagging first; energy defaults to 50 |
 | Free AI quotas run out | Keep sessions small; avoid requiring AI for any single step |
 | Phone testing blocked by school network | Use USB, not wireless ADB |
-| Scope creep | Cut list in 5.3; new ideas go to the post-New-Year list |
+| Scope creep | Cut order in `docs/new-year-plan.md`; a new idea must replace something |
 
 ---
 
 ## 13. New Year's Eve checklist
 
-- Phone fully charged and plugged in during the event.
-- App excluded from battery optimization.
-- Speaker connected and tested in advance.
-- Backup plan: a plain playlist to start by hand, plus a phone alarm set for midnight.
+See section 6 of `docs/new-year-plan.md`.
 
 ---
 
-## 14. First steps in the new chat
+## 14. First steps in a new session
 
-1. Clone the repo and read this file.
-2. Compare it with `git log` and the code, and report any mismatch.
-3. Deliver the next session in the format from Section 11.
+1. Read the CURRENT STATUS block above and `docs/new-year-plan.md`.
+2. Compare them with `git log` and the code, and report any mismatch.
+3. Continue with the next package.
