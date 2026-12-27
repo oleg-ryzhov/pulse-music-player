@@ -99,7 +99,7 @@ class RestorePlanTest {
     }
 
     private val track = Track(
-        id = 1, mediaStoreId = 2, uri = "u", title = "t", genre = "Pop", durationMs = 100_000
+        id = 1, mediaStoreId = 2, uri = "u", fileTitle = "t", genre = "Pop", durationMs = 100_000
     )
     private val saved = BackupTrack(
         "a.mp3", "Music/", 1, 100_000, 2, "t", null, null, "Disco", null, 70,
@@ -171,23 +171,50 @@ class RestorePlanTest {
     private val savedEvent = BackupEvent(
         "Party", 5, 60_000, 3, 0, curve, BackupPivot(30_000, 0, PivotStyle.HARD_DROP, 1, 500)
     )
-    private val event = CurrentEvent(
-        7, "Party", 5, 60_000, 3, true, curve, CurrentPivot(30_000, 0, PivotStyle.HARD_DROP, true)
-    )
+    private val event = CurrentEvent(7, 60_000, 3, true, CurrentPivot(30_000, true))
 
     private fun step(current: CurrentEvent?, playlistFound: Boolean = true, songs: Map<Int, Long> = found) =
         planEvents(listOf(savedEvent), listOfNotNull(current), { playlistFound }, songs).single()
 
     @Test
-    fun eventIsRecognised() {
+    fun anEventIsRecognisedByTheMomentItWasMade() {
         assertEquals(EventStep.Add, step(null))
         assertEquals(EventStep.Keep, step(event))
-        assertEquals(EventStep.Keep, step(event.copy(name = "Renamed", startAt = 9, curve = emptyList())))
-        assertEquals(EventStep.Keep, step(event.copy(createdAt = 4)))
-        assertEquals(EventStep.Add, step(event.copy(createdAt = 4, name = "Other")))
-        // Made again by hand: same name and times, but without the saved curve or Pivot.
-        assertEquals(EventStep.Add, step(event.copy(createdAt = 4, curve = curve.take(1))))
-        assertEquals(EventStep.Add, step(event.copy(createdAt = 4, pivot = null)))
+        assertEquals(EventStep.Keep, step(event.copy(durationMs = 50_000, pivot = null)))
+        assertEquals(EventStep.Add, step(event.copy(createdAt = 4)))
+    }
+
+    @Test
+    fun aSimilarEventDoesNotTakeAnothersSongs() {
+        // Two events alike but for the placed song. The user deleted the second one.
+        val file = listOf(savedEvent, savedEvent.copy(createdAt = 4, placed = listOf(BackupPlacedSong(1, 5))))
+        assertEquals(
+            listOf(EventStep.Keep, EventStep.Add), planEvents(file, listOf(event), { true }, found)
+        )
+    }
+
+    @Test
+    fun placedSongsOutsideTheEventStayOut() {
+        val file = savedEvent.copy(placed = listOf(BackupPlacedSong(0, 70_000)))
+        assertEquals(EventStep.Keep, planEvents(listOf(file), listOf(event), { true }, found).single())
+        assertEquals(emptyList<CurrentPlacedSong>(), file.placedSongs(found, 60_000))
+    }
+
+    @Test
+    fun volumeComesBackOnlyWhenThereIsNoneAndWithinLimits() {
+        val file = savedEvent.copy(
+            volume = listOf(
+                BackupVolumePoint(0, 200f), BackupVolumePoint(1, Float.NaN),
+                BackupVolumePoint(2, Float.POSITIVE_INFINITY), BackupVolumePoint(3, -1.5f),
+                BackupVolumePoint(70_000, 1f)
+            )
+        )
+        assertEquals(
+            listOf(BackupVolumePoint(0, 12f), BackupVolumePoint(3, -1.5f)), file.volumeGraph(60_000)
+        )
+        fun step(event: CurrentEvent) = planEvents(listOf(file), listOf(event), { true }, found).single()
+        assertEquals(EventStep.Complete(7, false, false, volume = true), step(event))
+        assertEquals(EventStep.Keep, step(event.copy(hasVolume = true)))
     }
 
     @Test
@@ -199,6 +226,39 @@ class RestorePlanTest {
         // The user moved the Pivot since, so its song is left alone.
         val moved = event.copy(pivot = bare.pivot!!.copy(atOffsetMs = 1))
         assertEquals(EventStep.Keep, step(moved))
+    }
+
+    @Test
+    fun mergeBringsCorrectedNamesBackButKeepsNewerOnes() {
+        val named = saved.copy(customTitle = "Always", customArtist = "Bon Jovi")
+        val merged = mergeTrack(track, named, "Pop")
+        assertEquals("Always", merged.title)
+        assertEquals("Bon Jovi", merged.artist)
+        assertEquals("t", merged.fileTitle)
+        assertEquals("Newer", mergeTrack(track.copy(customTitle = "Newer"), named, "Pop").title)
+    }
+
+    @Test
+    fun aChosenMomentBeatsASuggestedOne() {
+        val suggested = track.copy(dropOffsetMs = 1)
+        val chosen = mergeTrack(suggested, saved.copy(momentByUser = true), "Pop")
+        assertEquals(5_000L, chosen.dropOffsetMs)
+        assertTrue(chosen.momentByUser)
+        assertEquals(1L, mergeTrack(suggested, saved, "Pop").dropOffsetMs)
+        val mine = suggested.copy(momentByUser = true)
+        assertEquals(1L, mergeTrack(mine, saved.copy(momentByUser = true), "Pop").dropOffsetMs)
+    }
+
+    @Test
+    fun missingPlacedSongsComeBackUnlessTheUserChangedThem() {
+        val file = listOf(savedEvent.copy(placed = listOf(BackupPlacedSong(0, 100), BackupPlacedSong(1, 900))))
+        fun step(vararg placed: CurrentPlacedSong) =
+            planEvents(file, listOf(event.copy(placed = placed.toList())), { true }, found).single()
+        val first = CurrentPlacedSong(10, 100)
+        val second = CurrentPlacedSong(11, 900)
+        assertEquals(EventStep.Complete(7, false, false, listOf(second)), step(first))
+        assertEquals(EventStep.Keep, step(first, second))
+        assertEquals(EventStep.Keep, step(first.copy(atOffsetMs = 200)))
     }
 
     @Test

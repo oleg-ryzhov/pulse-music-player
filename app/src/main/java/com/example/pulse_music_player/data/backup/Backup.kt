@@ -32,6 +32,7 @@ data class BackupTrack(
     val sizeBytes: Long?,
     val durationMs: Long,
     val mediaStoreId: Long,
+    /** The names in the music file, which help to find the song again. */
     val title: String,
     val artist: String?,
     val album: String?,
@@ -41,7 +42,11 @@ data class BackupTrack(
     val energySource: EnergySource,
     val bpm: Int?,
     val momentMs: Long?,
-    val tags: List<String>
+    val tags: List<String>,
+    // Added with database version 2. Older files do not have them.
+    val customTitle: String? = null,
+    val customArtist: String? = null,
+    val momentByUser: Boolean = false
 )
 
 /** [songs] are places in [Backup.tracks], in playing order. A song may appear twice. */
@@ -55,8 +60,16 @@ data class BackupEvent(
     /** A place in [Backup.playlists]. */
     val playlist: Int?,
     val curve: List<EnergyPoint>,
-    val pivot: BackupPivot?
+    val pivot: BackupPivot?,
+    // Added with database version 2. Older files do not have them.
+    val placed: List<BackupPlacedSong> = emptyList(),
+    val volume: List<BackupVolumePoint> = emptyList()
 )
+
+/** [track] is a place in [Backup.tracks]. */
+data class BackupPlacedSong(val track: Int, val atOffsetMs: Long)
+
+data class BackupVolumePoint(val offsetMs: Long, val gainDb: Float)
 
 data class BackupPivot(
     val atOffsetMs: Long,
@@ -121,6 +134,9 @@ fun writeBackup(backup: Backup): String = JSONObject()
             .put("bpm", track.bpm)
             .put("momentMs", track.momentMs)
             .put("tags", array(track.tags) { it })
+            .put("customTitle", track.customTitle)
+            .put("customArtist", track.customArtist)
+            .put("momentByUser", track.momentByUser)
     })
     .put("playlists", array(backup.playlists) { playlist ->
         JSONObject()
@@ -145,6 +161,12 @@ fun writeBackup(backup: Backup): String = JSONObject()
                     .put("style", it.style.name)
                     .put("dropTrack", it.dropTrack)
                     .put("dropOffsetMs", it.dropOffsetMs)
+            })
+            .put("placed", array(event.placed) {
+                JSONObject().put("track", it.track).put("atOffsetMs", it.atOffsetMs)
+            })
+            .put("volume", array(event.volume) {
+                JSONObject().put("offsetMs", it.offsetMs).put("gainDb", it.gainDb.toDouble())
             })
     })
     .toString(1)
@@ -187,7 +209,10 @@ private fun parse(root: JSONObject) = Backup(
             energySource = EnergySource.valueOf(track.getString("energySource")),
             bpm = track.intOrNull("bpm"),
             momentMs = track.longOrNull("momentMs"),
-            tags = track.getJSONArray("tags").let { tags -> List(tags.length(), tags::getString) }
+            tags = track.getJSONArray("tags").let { tags -> List(tags.length(), tags::getString) },
+            customTitle = track.stringOrNull("customTitle"),
+            customArtist = track.stringOrNull("customArtist"),
+            momentByUser = track.optBoolean("momentByUser")
         )
     },
     playlists = root.getJSONArray("playlists").objects { playlist ->
@@ -215,7 +240,13 @@ private fun parse(root: JSONObject) = Backup(
                     dropTrack = it.intOrNull("dropTrack"),
                     dropOffsetMs = it.longOrNull("dropOffsetMs")
                 )
-            }
+            },
+            placed = event.optJSONArray("placed")?.objects {
+                BackupPlacedSong(it.getInt("track"), it.getLong("atOffsetMs"))
+            }.orEmpty(),
+            volume = event.optJSONArray("volume")?.objects {
+                BackupVolumePoint(it.getLong("offsetMs"), it.getDouble("gainDb").toFloat())
+            }.orEmpty()
         )
     }
 )
@@ -226,7 +257,8 @@ private fun referencesFit(backup: Backup): Boolean {
     return backup.playlists.all { playlist -> playlist.songs.all { it in tracks } } &&
         backup.events.all { event ->
             (event.playlist == null || event.playlist in backup.playlists.indices) &&
-                (event.pivot?.dropTrack == null || event.pivot.dropTrack in tracks)
+                (event.pivot?.dropTrack == null || event.pivot.dropTrack in tracks) &&
+                event.placed.all { it.track in tracks }
         }
 }
 

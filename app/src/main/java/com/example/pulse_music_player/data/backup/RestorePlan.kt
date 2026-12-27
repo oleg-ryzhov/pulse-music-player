@@ -1,12 +1,13 @@
 package com.example.pulse_music_player.data.backup
 
-import com.example.pulse_music_player.data.db.PivotStyle
 import com.example.pulse_music_player.data.db.Track
-import com.example.pulse_music_player.data.repo.EnergyPoint
 import com.example.pulse_music_player.data.repo.MAX_BPM
 import com.example.pulse_music_player.data.repo.MAX_PLAYLIST_NAME
 import com.example.pulse_music_player.data.repo.MIN_BPM
 import com.example.pulse_music_player.data.repo.cleanPlaylistName
+
+/** Four times louder, or a quarter as loud: more than a volume graph ever needs. */
+private const val MAX_GAIN_DB = 12f
 
 /** What is in the app now, as far as merging needs to know. */
 data class CurrentPlaylist(
@@ -18,21 +19,17 @@ data class CurrentPlaylist(
 
 data class CurrentEvent(
     val id: Long,
-    val name: String,
-    val startAt: Long?,
     val durationMs: Long,
     val createdAt: Long,
     val hasPlaylist: Boolean,
-    val curve: List<EnergyPoint>,
-    val pivot: CurrentPivot?
+    val pivot: CurrentPivot?,
+    val placed: List<CurrentPlacedSong> = emptyList(),
+    val hasVolume: Boolean = false
 )
 
-data class CurrentPivot(
-    val atOffsetMs: Long,
-    val buildUpMs: Long,
-    val style: PivotStyle,
-    val hasDropTrack: Boolean
-)
+data class CurrentPlacedSong(val trackId: Long, val atOffsetMs: Long)
+
+data class CurrentPivot(val atOffsetMs: Long, val hasDropTrack: Boolean)
 
 sealed interface PlaylistStep {
     /** The same playlist is there already, perhaps with more songs. */
@@ -117,11 +114,19 @@ sealed interface EventStep {
     data object Add : EventStep
 
     /** The same event lost its links when it was restored before all music was here. */
-    data class Complete(val id: Long, val playlist: Boolean, val dropTrack: Boolean) : EventStep
+    data class Complete(
+        val id: Long,
+        val playlist: Boolean,
+        val dropTrack: Boolean,
+        /** Placed songs to add. */
+        val placed: List<CurrentPlacedSong> = emptyList(),
+        val volume: Boolean = false
+    ) : EventStep
 }
 
 /**
- * One step per event in the file, in the same order. [playlistFound] says whether a playlist
+ * One step per event in the file, in the same order. An event made at the same millisecond is
+ * the same event, whatever the user changed since; a restore keeps that time. [playlistFound] says whether a playlist
  * of the file, given by its place, is or will be in the app.
  */
 fun planEvents(
@@ -129,24 +134,38 @@ fun planEvents(
     current: List<CurrentEvent>,
     playlistFound: (Int) -> Boolean,
     found: Map<Int, Long>
-): List<EventStep> = exported.map { event ->
-    val same = current.firstOrNull { it.createdAt == event.createdAt }
-        ?: current.firstOrNull { sameEvent(event, it) }
-        ?: return@map EventStep.Add
-    val pivot = same.pivot
-    val playlist = !same.hasPlaylist && event.playlist != null && playlistFound(event.playlist)
-    val dropTrack = pivot != null && !pivot.hasDropTrack &&
-        event.pivot?.atOffsetMs == pivot.atOffsetMs && event.pivot.dropTrack in found
-    if (playlist || dropTrack) EventStep.Complete(same.id, playlist, dropTrack) else EventStep.Keep
+): List<EventStep> {
+    val known = current.toMutableList()
+    return exported.map { event ->
+        val same = known.firstOrNull { it.createdAt == event.createdAt }
+            ?: return@map EventStep.Add
+        known -= same
+        val pivot = same.pivot
+        val playlist = !same.hasPlaylist && event.playlist != null && playlistFound(event.playlist)
+        val dropTrack = pivot != null && !pivot.hasDropTrack &&
+            event.pivot?.atOffsetMs == pivot.atOffsetMs && event.pivot.dropTrack in found
+        // Only when none were added or moved since, or a moved song would come back twice.
+        val wanted = event.placedSongs(found, same.durationMs)
+        val placedNow = same.placed.filter { it.atOffsetMs in 0..same.durationMs }
+        val placed = if (wanted.containsAll(placedNow)) wanted - placedNow.toSet() else emptyList()
+        val volume = !same.hasVolume && event.volumeGraph(same.durationMs).isNotEmpty()
+        if (playlist || dropTrack || placed.isNotEmpty() || volume) {
+            EventStep.Complete(same.id, playlist, dropTrack, placed, volume)
+        } else {
+            EventStep.Keep
+        }
+    }
 }
 
-/** Name and times alone are not enough: a new event with the default curve would hide the saved one. */
-private fun sameEvent(saved: BackupEvent, current: CurrentEvent): Boolean =
-    current.name == saved.name && current.startAt == saved.startAt &&
-        current.durationMs == saved.durationMs && current.curve == saved.curve &&
-        current.pivot?.atOffsetMs == saved.pivot?.atOffsetMs &&
-        current.pivot?.buildUpMs == saved.pivot?.buildUpMs &&
-        current.pivot?.style == saved.pivot?.style
+/** The placed songs that are on this phone and inside an event of [durationMs]. */
+fun BackupEvent.placedSongs(found: Map<Int, Long>, durationMs: Long): List<CurrentPlacedSong> =
+    placed.filter { it.atOffsetMs in 0..durationMs }
+        .mapNotNull { song -> found[song.track]?.let { CurrentPlacedSong(it, song.atOffsetMs) } }
+
+/** The volume graph inside an event of [durationMs], without values no real graph has. */
+fun BackupEvent.volumeGraph(durationMs: Long): List<BackupVolumePoint> =
+    volume.filter { it.offsetMs in 0..durationMs && it.gainDb.isFinite() }
+        .map { it.copy(gainDb = it.gainDb.coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)) }
 
 /**
  * Fills in what is missing on [track]. Anything the user has set since the export stays.
@@ -154,11 +173,18 @@ private fun sameEvent(saved: BackupEvent, current: CurrentEvent): Boolean =
  */
 fun mergeTrack(track: Track, saved: BackupTrack, fileGenre: String?): Track {
     val takeEnergy = track.energy == null && saved.energy != null
+    val savedMoment = saved.momentMs?.takeIf { it in 0..track.durationMs }
+    // A moment the user chose beats one that was only suggested.
+    val takeMoment = savedMoment != null &&
+        (track.dropOffsetMs == null || (saved.momentByUser && !track.momentByUser))
     return track.copy(
         energy = if (takeEnergy) saved.energy?.coerceIn(0, 100) else track.energy,
         energySource = if (takeEnergy) saved.energySource else track.energySource,
         bpm = track.bpm ?: saved.bpm?.takeIf { it in MIN_BPM..MAX_BPM },
-        dropOffsetMs = track.dropOffsetMs ?: saved.momentMs?.takeIf { it in 0..track.durationMs },
+        dropOffsetMs = if (takeMoment) savedMoment else track.dropOffsetMs,
+        momentByUser = if (takeMoment) saved.momentByUser else track.momentByUser,
+        customTitle = track.customTitle ?: saved.customTitle,
+        customArtist = track.customArtist ?: saved.customArtist,
         genre = if (track.genre == fileGenre) saved.genre ?: track.genre else track.genre
     )
 }

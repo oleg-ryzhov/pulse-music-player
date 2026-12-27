@@ -28,7 +28,7 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE mediaStoreId = :mediaStoreId")
     suspend fun getByMediaStoreId(mediaStoreId: Long): Track?
 
-    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE")
+    @Query("SELECT * FROM tracks ORDER BY COALESCE(customTitle, title) COLLATE NOCASE")
     fun observeAll(): Flow<List<Track>>
 
     @Query("SELECT * FROM tracks")
@@ -191,6 +191,23 @@ interface EventDao {
 
     @Query("DELETE FROM pivots WHERE eventId = :eventId")
     suspend fun deletePivot(eventId: Long)
+
+    // Placed songs
+    @Insert
+    suspend fun insertPlacedSongs(songs: List<PlacedSong>)
+
+    @Query("SELECT * FROM placed_songs WHERE eventId = :eventId ORDER BY atOffsetMs, id")
+    suspend fun placedSongs(eventId: Long): List<PlacedSong>
+
+    @Query("DELETE FROM placed_songs WHERE eventId = :eventId")
+    suspend fun deletePlacedSongs(eventId: Long)
+
+    // Volume graph
+    @Insert
+    suspend fun insertVolumePoints(points: List<VolumePoint>)
+
+    @Query("SELECT * FROM volume_points WHERE eventId = :eventId ORDER BY offsetMs, id")
+    suspend fun volumePoints(eventId: Long): List<VolumePoint>
 
     // Plan items
     @Insert

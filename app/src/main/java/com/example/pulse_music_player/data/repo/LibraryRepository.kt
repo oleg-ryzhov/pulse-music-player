@@ -26,6 +26,17 @@ sealed interface ScanState {
     data class Failed(val message: String) : ScanState
 }
 
+/** [old] with what the music file says now. Everything Pulse or the user added stays. */
+internal fun refreshed(old: Track, file: Track): Track = old.copy(
+    uri = file.uri,
+    fileTitle = file.fileTitle,
+    fileArtist = file.fileArtist,
+    album = file.album,
+    genre = old.genre ?: file.genre,
+    year = file.year,
+    durationMs = file.durationMs
+)
+
 class LibraryRepository(
     private val database: PulseDatabase,
     private val scanner: MediaScanner
@@ -70,15 +81,7 @@ class LibraryRepository(
 
             for (file in found) {
                 val old = existing[file.mediaStoreId] ?: continue
-                // Keep what the user may have set: energy, BPM, drop offset, genre.
-                val merged = file.copy(
-                    id = old.id,
-                    genre = old.genre ?: file.genre,
-                    energy = old.energy,
-                    bpm = old.bpm,
-                    dropOffsetMs = old.dropOffsetMs,
-                    energySource = old.energySource
-                )
+                val merged = refreshed(old, file)
                 if (merged != old) {
                     dao.update(merged)
                     updated++

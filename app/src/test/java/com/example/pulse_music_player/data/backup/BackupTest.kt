@@ -12,7 +12,8 @@ class BackupTest {
         fileName = "Песня \"live\" 🎵.mp3", folder = "Music/Рок/", sizeBytes = 5_000_000_000L,
         durationMs = 200_000, mediaStoreId = 7, title = "Первая\nвторая \"строка\" \\ / 🔥",
         artist = "Кино", album = "Альбом", genre = "Rock", year = 1988, energy = 0,
-        energySource = EnergySource.USER, bpm = 128, momentMs = 0, tags = listOf("тег", "a \"b\"", "🎉")
+        energySource = EnergySource.USER, bpm = 128, momentMs = 0, tags = listOf("тег", "a \"b\"", "🎉"),
+        customTitle = "Группа крови", customArtist = "Кино", momentByUser = true
     )
     private val bare = BackupTrack(
         fileName = null, folder = null, sizeBytes = null, durationMs = 0, mediaStoreId = 8,
@@ -33,7 +34,8 @@ class BackupTest {
             BackupEvent(
                 "Party", 5, 3_600_000, 3, 0,
                 listOf(EnergyPoint(0, 40), EnergyPoint(3_600_000, 80)),
-                BackupPivot(1_800_000, 480_000, PivotStyle.COUNTDOWN, 1, 1_000)
+                BackupPivot(1_800_000, 480_000, PivotStyle.COUNTDOWN, 1, 1_000),
+                listOf(BackupPlacedSong(2, 60_000)), listOf(BackupVolumePoint(5_000, -1.3f))
             ),
             BackupEvent("Later", null, 60_000, 4, null, emptyList(), null),
             BackupEvent(
@@ -53,6 +55,17 @@ class BackupTest {
     @Test
     fun roundTripKeepsEverything() {
         assertEquals(ReadResult.Ok(backup), readBackup(text))
+    }
+
+    @Test
+    fun filesFromBeforeDatabaseVersion2CanBeRead() {
+        val old = edited {
+            first("tracks").apply { remove("customTitle"); remove("customArtist"); remove("momentByUser") }
+            first("events").apply { remove("placed"); remove("volume") }
+        }
+        val read = (old as ReadResult.Ok).backup
+        assertEquals(full.copy(customTitle = null, customArtist = null, momentByUser = false), read.tracks[0])
+        assertEquals(emptyList<BackupPlacedSong>(), read.events[0].placed)
     }
 
     @Test

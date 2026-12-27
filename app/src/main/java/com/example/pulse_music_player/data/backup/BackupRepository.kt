@@ -6,11 +6,13 @@ import androidx.room.withTransaction
 import com.example.pulse_music_player.data.db.CurvePoint
 import com.example.pulse_music_player.data.db.Event
 import com.example.pulse_music_player.data.db.Pivot
+import com.example.pulse_music_player.data.db.PlacedSong
 import com.example.pulse_music_player.data.db.Playlist
 import com.example.pulse_music_player.data.db.PlaylistItem
 import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.db.Tag
 import com.example.pulse_music_player.data.db.TrackTag
+import com.example.pulse_music_player.data.db.VolumePoint
 import com.example.pulse_music_player.data.repo.EnergyPoint
 import com.example.pulse_music_player.data.repo.cleanEventName
 import com.example.pulse_music_player.data.repo.defaultCurve
@@ -234,8 +236,8 @@ class BackupRepository(
                         sizeBytes = file?.sizeBytes,
                         durationMs = track.durationMs,
                         mediaStoreId = track.mediaStoreId,
-                        title = track.title.withoutHalfCharacters(),
-                        artist = track.artist?.withoutHalfCharacters(),
+                        title = track.fileTitle.withoutHalfCharacters(),
+                        artist = track.fileArtist?.withoutHalfCharacters(),
                         album = track.album?.withoutHalfCharacters(),
                         genre = track.genre?.withoutHalfCharacters(),
                         year = track.year,
@@ -243,7 +245,10 @@ class BackupRepository(
                         energySource = track.energySource,
                         bpm = track.bpm,
                         momentMs = track.dropOffsetMs,
-                        tags = tags[track.id].orEmpty().map { it.withoutHalfCharacters() }
+                        tags = tags[track.id].orEmpty().map { it.withoutHalfCharacters() },
+                        customTitle = track.customTitle?.withoutHalfCharacters(),
+                        customArtist = track.customArtist?.withoutHalfCharacters(),
+                        momentByUser = track.momentByUser
                     )
                 },
                 playlists = playlists.map { playlist ->
@@ -266,6 +271,12 @@ class BackupRepository(
                                 it.atOffsetMs, it.buildUpMs, it.style,
                                 it.dropTrackId?.let(place::get), it.dropOffsetMs
                             )
+                        },
+                        placed = eventDao.placedSongs(event.id).map {
+                            BackupPlacedSong(place.getValue(it.trackId), it.atOffsetMs)
+                        },
+                        volume = eventDao.volumePoints(event.id).map {
+                            BackupVolumePoint(it.offsetMs, it.gainDb)
                         }
                     )
                 }
@@ -293,7 +304,7 @@ class BackupRepository(
                 val file = files[track.mediaStoreId]
                 LibrarySong(
                     track.id, track.mediaStoreId, file?.fileName, file?.folder, file?.sizeBytes,
-                    track.durationMs, track.title, track.artist
+                    track.durationMs, track.fileTitle, track.fileArtist
                 )
             })
 
@@ -350,12 +361,13 @@ class BackupRepository(
                 eventDao.getAll().map { event ->
                     val pivot = eventDao.pivotFor(event.id)
                     CurrentEvent(
-                        event.id, event.name, event.startAt, event.durationMs, event.createdAt,
+                        event.id, event.durationMs, event.createdAt,
                         hasPlaylist = event.poolPlaylistId != null,
-                        curve = eventDao.curvePoints(event.id).map { EnergyPoint(it.offsetMs, it.energy) },
-                        pivot = pivot?.let {
-                            CurrentPivot(it.atOffsetMs, it.buildUpMs, it.style, it.dropTrackId != null)
-                        }
+                        pivot = pivot?.let { CurrentPivot(it.atOffsetMs, it.dropTrackId != null) },
+                        placed = eventDao.placedSongs(event.id).map {
+                            CurrentPlacedSong(it.trackId, it.atOffsetMs)
+                        },
+                        hasVolume = eventDao.volumePoints(event.id).isNotEmpty()
                     )
                 },
                 playlistFound = { steps[it] != PlaylistStep.Skip },
@@ -375,7 +387,9 @@ class BackupRepository(
                 events.filterIndexed { index, _ -> wanted(eventSteps[index]) }.map { it.name }
 
             fun titles(places: List<Int>) = places.map { place ->
-                backup.tracks[place].let { track -> track.artist?.let { "$it - ${track.title}" } ?: track.title }
+                val track = backup.tracks[place]
+                val title = track.customTitle ?: track.title
+                (track.customArtist ?: track.artist)?.let { "$it - $title" } ?: title
             }
             RestoreSummary(
                 exportedAt = backup.exportedAt,
@@ -411,6 +425,18 @@ class BackupRepository(
         }
     }
 
+    private suspend fun addPlacedSongs(eventId: Long, songs: List<CurrentPlacedSong>) {
+        database.eventDao().insertPlacedSongs(
+            songs.map { PlacedSong(eventId = eventId, trackId = it.trackId, atOffsetMs = it.atOffsetMs) }
+        )
+    }
+
+    private suspend fun addVolumeGraph(eventId: Long, points: List<BackupVolumePoint>) {
+        database.eventDao().insertVolumePoints(
+            points.map { VolumePoint(eventId = eventId, offsetMs = it.offsetMs, gainDb = it.gainDb) }
+        )
+    }
+
     private suspend fun completeEvent(
         step: EventStep.Complete, saved: BackupEvent, playlistId: Long?, found: Map<Int, Long>
     ) {
@@ -427,6 +453,8 @@ class BackupRepository(
                 )
             }
         }
+        addPlacedSongs(step.id, step.placed)
+        if (step.volume) addVolumeGraph(step.id, saved.volumeGraph(event.durationMs))
         dao.deletePlan(step.id) // It was made without them.
     }
 
@@ -445,6 +473,8 @@ class BackupRepository(
         dao.insertCurvePoints(
             curve.map { CurvePoint(eventId = id, offsetMs = it.offsetMs, energy = it.energy) }
         )
+        addPlacedSongs(id, event.placedSongs(found, event.durationMs))
+        addVolumeGraph(id, event.volumeGraph(event.durationMs))
         val pivot = event.pivot ?: return
         if (!isValidPivot(pivot.atOffsetMs, pivot.buildUpMs, event.durationMs)) return
         val dropTrackId = pivot.dropTrack?.let { found[it] }

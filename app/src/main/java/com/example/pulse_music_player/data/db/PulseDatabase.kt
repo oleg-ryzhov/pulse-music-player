@@ -15,10 +15,13 @@ import androidx.room.RoomDatabase
         Event::class,
         CurvePoint::class,
         Pivot::class,
-        PlanItem::class
+        PlanItem::class,
+        TrackGraph::class,
+        PlacedSong::class,
+        VolumePoint::class
     ],
-    version = 1,
-    exportSchema = false // Turn on and set a schema folder at checkpoint C1 (Dec 15).
+    version = 2,
+    exportSchema = true
 )
 abstract class PulseDatabase : RoomDatabase() {
     abstract fun trackDao(): TrackDao
@@ -33,8 +36,8 @@ abstract class PulseDatabase : RoomDatabase() {
                 PulseDatabase::class.java,
                 "pulse.db"
             )
-                // Allowed until Dec 15 (C1). Remove it then and write real migrations.
-                .fallbackToDestructiveMigration()
+                // Never use destructive migration here: it wipes tags, playlists and events.
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 }

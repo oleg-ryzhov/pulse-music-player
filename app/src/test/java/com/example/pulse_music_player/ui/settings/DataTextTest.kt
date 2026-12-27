@@ -65,7 +65,7 @@ class DataTextTest {
         )
         assertEquals(
             listOf(
-                "Songs to add to: P", "Will get the playlist or Pivot song back: E",
+                "Songs to add to: P", "Will get the playlist, songs or volume back: E",
                 "Some songs are missing from: Q", "Without a playlist for now: F"
             ),
             lines(summary).drop(2)

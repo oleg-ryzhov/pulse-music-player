@@ -3,14 +3,16 @@
 ## CURRENT STATUS (Dec 27)
 - **The plan is now `docs/new-year-plan.md`.** `[DECIDED]` The update blocks below are history; where they disagree with it, the plan wins.
 - Goal: a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
-- **Package A (export and restore) is written**, plus "Share error log" in Settings, because the phone has no USB debugging. Code: `data/backup/`, `diagnostics/ErrorLog.kt`, `ui/settings/DataSettings.kt`. Database version is still 1.
-- Checked on Dec 27: 147 unit tests and 8 emulator tests, 0 failed, including export, losing the database, and restore. Export and restore were also done by hand on the emulator (Android 16). Not yet tried on the user's phone.
+- **Package A (export and restore) is done** and works on the user's phone, plus "Share error log" in Settings, because the phone has no USB debugging. Code: `data/backup/`, `diagnostics/ErrorLog.kt`, `ui/settings/DataSettings.kt`.
+- **Package B (database version 2) is written**, app version 1.1. `MIGRATION_1_2` in `data/db/Migrations.kt` only adds columns and tables; destructive migration is gone; schemas are saved in `app/schemas/`. `Track.title` and `Track.artist` return the custom name when there is one, else the file's name (`fileTitle`, `fileArtist`). Export and restore cover the new data except song graphs. The new tables have no screens yet, and `track_graphs` and custom names still need DAO functions (packages D and F).
+- Restore recognises an event only by its creation time.
+- Checked on Dec 27: 156 unit tests and 9 emulator tests, 0 failed. Updating from the exact package A build that is on the phone kept a small made-up library unchanged (emulator, Android 16; done just before the restore fixes from the review, which did not touch the migration). Package B is not yet tried on the phone.
 - Emulator on this laptop: start it with `-no-snapshot` (its saved state hangs) and turn off the Google apps in it, or it overloads and Android kills the tests.
-- The phone's Pulse was built on the Chromebook. Builds use `pulse-debug.keystore` in the project root when it is there (ignored by Git), so they install as an update. Without that key the phone refuses them.
+- Builds use `pulse-debug.keystore` in the project root when it is there (ignored by Git). The phone accepts updates signed with it, and refuses others.
 - Gradle filter trap: `--tests "*settings*"` is expanded to `settings.gradle.kts` by the Windows wrapper and silently matches nothing. Use the class name.
 - Not tested: no phone results are recorded for anything since S13, including events, auto volume, the Pivot and the everyday player features.
-- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited; `PulseDatabase` still allows destructive migration.
-- **Next: the user installs this build, exports, and keeps the file outside the phone.** Only then B (database version 2) and C1 (mix test with 3 songs).
+- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited yet.
+- **Next:** the user updates to 1.1 and checks playlists, tags and events. Then C1 (mix test with 3 songs).
 - Do not uninstall Pulse from the phone before its data is exported.
 
 ## UPDATE (Dec 23, check and polish)

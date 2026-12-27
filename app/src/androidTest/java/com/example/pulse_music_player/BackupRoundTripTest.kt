@@ -15,10 +15,12 @@ import com.example.pulse_music_player.data.backup.BackupState
 import com.example.pulse_music_player.data.db.EnergySource
 import com.example.pulse_music_player.data.db.Pivot
 import com.example.pulse_music_player.data.db.PivotStyle
+import com.example.pulse_music_player.data.db.PlacedSong
 import com.example.pulse_music_player.data.db.Playlist
 import com.example.pulse_music_player.data.db.PlaylistItem
 import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.db.VolumePoint
 import com.example.pulse_music_player.data.repo.EnergyPoint
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.TagRepository
@@ -68,7 +70,8 @@ class BackupRoundTripTest {
         val (a, b, c) = tracks
         TagRepository(db).addTags(listOf(a.id, c.id), listOf("favorite", "спокойное"))
         db.trackDao().update(
-            a.copy(energy = 77, energySource = EnergySource.USER, bpm = 120, dropOffsetMs = 1_500, genre = "")
+            a.copy(energy = 77, energySource = EnergySource.USER, bpm = 120, dropOffsetMs = 1_500,
+                genre = "", customTitle = "Always", customArtist = "Bon Jovi", momentByUser = true)
         )
         val order = listOf(c, a, c, b)
         val mix = playlist(db, "Новый год", 1_000, order)
@@ -78,6 +81,8 @@ class BackupRoundTripTest {
         val curve = listOf(EnergyPoint(0, 70), EnergyPoint(1_800_000, 35), EnergyPoint(3_600_000, 90))
         events.saveCurve(eventId, curve)
         events.savePivot(Pivot(eventId, 1_800_000, 480_000, PivotStyle.SMOOTH_RISE, a.id, 1_500))
+        db.eventDao().insertPlacedSongs(listOf(PlacedSong(eventId = eventId, trackId = c.id, atOffsetMs = 60_000)))
+        db.eventDao().insertVolumePoints(listOf(VolumePoint(eventId = eventId, offsetMs = 5_000, gainDb = -1.3f)))
 
         val exported = backup(db).let { it.export(Uri.fromFile(file)); it.finished() }
         assertEquals(BackupState.Exported(songs = 3, playlists = 2, events = 1), exported)
@@ -85,7 +90,7 @@ class BackupRoundTripTest {
         // Everything is lost, and the new database hands out other ids.
         db.close()
         db = emptyDatabase()
-        db.trackDao().insert(Track(mediaStoreId = -1, uri = "x", title = "Shift ids", durationMs = 1))
+        db.trackDao().insert(Track(mediaStoreId = -1, uri = "x", fileTitle = "Shift ids", durationMs = 1))
         scan(db, reversed = true)
 
         val repository = backup(db)
@@ -104,6 +109,9 @@ class BackupRoundTripTest {
         assertEquals(120, restored.bpm)
         assertEquals(1_500L, restored.dropOffsetMs)
         assertEquals("", restored.genre)
+        assertEquals("Always" to "Bon Jovi", restored.title to restored.artist)
+        assertEquals(a.fileTitle, restored.fileTitle)
+        assertTrue(restored.momentByUser)
         assertEquals(
             listOf("favorite", "спокойное"),
             db.tagDao().tagsForTrack(restored.id).map { it.name }.sorted()
@@ -122,6 +130,10 @@ class BackupRoundTripTest {
         val pivot = db.eventDao().pivotFor(event.id)!!
         assertEquals(restored.id, pivot.dropTrackId)
         assertEquals(PivotStyle.SMOOTH_RISE, pivot.style)
+        val placed = db.eventDao().placedSongs(event.id).single()
+        assertEquals(c.mediaStoreId, byId.getValue(placed.trackId).mediaStoreId)
+        assertEquals(60_000L, placed.atOffsetMs)
+        assertEquals(-1.3f, db.eventDao().volumePoints(event.id).single().gainDb)
 
         // A second restore of the same file adds nothing.
         repository.dismiss()

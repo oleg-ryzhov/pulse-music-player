@@ -76,9 +76,9 @@ There is no work after New Year. Whatever is not finished by December 30 is drop
 | `tracks.customTitle`, `tracks.customArtist` (nullable) | Names set by the user or mass rename. Null means use the file's name. Rescans never touch them |
 | `tracks.dropOffsetMs` (exists, unused) | The song's big moment |
 | `tracks.momentByUser` | The analysis must not overwrite a moment the user set |
-| New `track_graphs`: trackId, algorithm version, step, values | The energy graph |
+| New `track_graphs`: trackId, algorithm version, step, and separate loudness, brightness and activity values | The energy graph |
 | New `placed_songs`: eventId, trackId, atOffsetMs | Songs the user puts at a fixed time |
-| New `volume_points`: eventId, offsetMs, gain | Volume graph |
+| New `volume_points`: eventId, offsetMs, gainDb | Volume graph |
 | `plan_items`: `songStartMs`, `overlapMs` | Where in the song playback starts, and the overlap with the song before |
 
 **Done when:** version 1 data survives the update, and a rescan keeps custom names.
@@ -136,9 +136,26 @@ decode each song, convert to 44.1 kHz stereo, apply gain and fades, add the over
 4. **Leftovers:** copy the remaining names as numbered text, paste them into any AI chat, and paste the answer back. Check the pasted numbers and show the same review.
 
 - The details sheet gets editable title and artist, and "Use the file's name".
-- Two layouts for lists: large title with small artist (default), or "Artist - Song".
+- Two layouts for lists: large title with small artist below it (default) `[DECIDED]`, or "Artist - Song".
 - Search, sorting, the notification and the artist-spacing rule use the custom names.
-- Ask the user for about 10 of the worst names before writing the rules, and turn them into tests.
+- The user's worst names (Dec 27), to be turned into tests. The right-hand columns are `[ASSUMED]` from the user's notes:
+
+| Now (title; artist line if known) | Title | Artist |
+|---|---|---|
+| `Bon Jovi - Always (Official Music Video)` | Always | Bon Jovi |
+| `Aerosmith - I don't wanna miss a thing`; `Niche Films` | I Don't Wanna Miss a Thing | Aerosmith |
+| `Chop Suey!, Chop Suey!`; `System of a Down, System of a Down` | Chop Suey! | System of a Down |
+| `Come Out And Play (Keep 'Em Separated)` | Come Out and Play | The Offspring |
+| `Do I Wanna Know  Arctic Monkeys`; `Unknown Artist` | Do I Wanna Know? | Arctic Monkeys |
+| `Dream - Adrenaline [ft. PmBata] (Official Music Video)` | Adrenaline (ft. PmBata) | Dream |
+| `NEONI - Darkside (Lyrics)` | Darkside | NEONI |
+| `The_Offspring_Your'e_Gonna_go` | You're Gonna Go Far, Kid | The Offspring |
+| `VIHODA NET` | Выхода нет (not critical) | from the lookup |
+| `What I ve Done (Cover  RADIO TAPOK)  Linking Park` | What I've Done (RADIO TAPOK cover) | RADIO TAPOK or Linkin Park: ask in the review |
+
+- Some titles are only random digits. Nothing can be read from those, so they go to the leftovers.
+- The artist in the title beats the artist line when they differ, because the line can hold an uploader ("Niche Films"). `[DECIDED]`
+- Text in parentheses goes unless it belongs to the real name: "Good Riddance (Time of Your Life)" keeps it. `[DECIDED]` Rules alone can't tell these apart, so unknown parentheses are decided by the MusicBrainz check or start unticked.
 
 **Done when:** the user's 10 names come out right or are listed as leftovers, and a rescan and an export with restore both keep the result.
 

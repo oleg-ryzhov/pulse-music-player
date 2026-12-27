@@ -39,7 +39,7 @@ class PulseDatabaseTest {
     fun insertAndQueryTrack() {
         runBlocking {
             val id = db.trackDao().insert(
-                Track(mediaStoreId = 1, uri = "content://media/1", title = "Song", durationMs = 180_000)
+                Track(mediaStoreId = 1, uri = "content://media/1", fileTitle = "Song", durationMs = 180_000)
             )
             val loaded = db.trackDao().getById(id)
             assertNotNull(loaded)
@@ -54,7 +54,7 @@ class PulseDatabaseTest {
     fun tagsAreLinkedToTracks() {
         runBlocking {
             val trackId = db.trackDao().insert(
-                Track(mediaStoreId = 2, uri = "content://media/2", title = "A", durationMs = 1000)
+                Track(mediaStoreId = 2, uri = "content://media/2", fileTitle = "A", durationMs = 1000)
             )
             val tagId = db.tagDao().insert(Tag(name = "euphoric"))
             db.tagDao().addToTrack(TrackTag(trackId, tagId))

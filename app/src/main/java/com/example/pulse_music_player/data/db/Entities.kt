@@ -1,5 +1,6 @@
 package com.example.pulse_music_player.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -17,8 +18,9 @@ data class Track(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val mediaStoreId: Long,
     val uri: String,
-    val title: String,
-    val artist: String? = null,
+    /** The names in the music file. Every rescan refreshes them. Show [title] and [artist]. */
+    @ColumnInfo(name = "title") val fileTitle: String,
+    @ColumnInfo(name = "artist") val fileArtist: String? = null,
     val album: String? = null,
     val genre: String? = null,
     val year: Int? = null,
@@ -27,7 +29,40 @@ data class Track(
     val energy: Int? = null,
     val bpm: Int? = null,
     val dropOffsetMs: Long? = null,
-    val energySource: EnergySource = EnergySource.FILE
+    val energySource: EnergySource = EnergySource.FILE,
+    /** Names corrected by the user or the mass rename. Null means the file's name is used. */
+    val customTitle: String? = null,
+    val customArtist: String? = null,
+    /** True when the user chose [dropOffsetMs]. The song analysis must not change it then. */
+    @ColumnInfo(defaultValue = "0") val momentByUser: Boolean = false
+) {
+    val title: String get() = customTitle ?: fileTitle
+    val artist: String? get() = customArtist ?: fileArtist
+}
+
+/**
+ * What the analysis measured in a song, one byte (0 to 255) per step. The parts are kept
+ * apart, so the energy formula can be changed without decoding the whole library again.
+ */
+@Entity(
+    tableName = "track_graphs",
+    foreignKeys = [
+        ForeignKey(
+            entity = Track::class,
+            parentColumns = ["id"],
+            childColumns = ["trackId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
+class TrackGraph(
+    @PrimaryKey val trackId: Long,
+    /** Graphs from an older analysis are measured again. */
+    val analysisVersion: Int,
+    val stepMs: Int,
+    val loudness: ByteArray,
+    val brightness: ByteArray,
+    val activity: ByteArray
 )
 
 @Entity(
@@ -188,5 +223,55 @@ data class PlanItem(
     val trackId: Long,
     val startOffsetMs: Long,
     val durationMs: Long,
-    val pinned: Boolean = false
+    val pinned: Boolean = false,
+    /** Where in the song it starts playing. */
+    @ColumnInfo(defaultValue = "0") val songStartMs: Long = 0,
+    /** How long it plays together with the song before it. */
+    @ColumnInfo(defaultValue = "0") val overlapMs: Long = 0
+)
+
+/** A song the user put at a fixed time in an event. */
+@Entity(
+    tableName = "placed_songs",
+    foreignKeys = [
+        ForeignKey(
+            entity = Event::class,
+            parentColumns = ["id"],
+            childColumns = ["eventId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = Track::class,
+            parentColumns = ["id"],
+            childColumns = ["trackId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("eventId"), Index("trackId")]
+)
+data class PlacedSong(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val eventId: Long,
+    val trackId: Long,
+    val atOffsetMs: Long
+)
+
+/** A point of an event's volume graph. 0 dB leaves the song as it is. */
+@Entity(
+    tableName = "volume_points",
+    foreignKeys = [
+        ForeignKey(
+            entity = Event::class,
+            parentColumns = ["id"],
+            childColumns = ["eventId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("eventId")]
+)
+data class VolumePoint(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val eventId: Long,
+    val offsetMs: Long,
+    val gainDb: Float
 )

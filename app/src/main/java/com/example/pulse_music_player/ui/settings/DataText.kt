@@ -60,7 +60,7 @@ fun summaryLines(
         if (events > 0) add("${counted(events, "event")} ${if (done) "added" else "to add"}.")
         if (summary.eventsCompleted.isNotEmpty()) {
             val get = if (done) "Got" else "Will get"
-            add("$get the playlist or Pivot song back: ${summary.eventsCompleted.joinToString(", ")}")
+            add("$get the playlist, songs or volume back: ${summary.eventsCompleted.joinToString(", ")}")
         }
         if (summary.eventsKept > 0) add("${counted(summary.eventsKept, "event")} already here.")
     }

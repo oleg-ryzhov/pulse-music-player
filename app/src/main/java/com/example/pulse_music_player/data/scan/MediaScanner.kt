@@ -58,10 +58,10 @@ class MediaScanner(private val resolver: ContentResolver) {
                 tracks += Track(
                     mediaStoreId = id,
                     uri = ContentUris.withAppendedId(collection, id).toString(),
-                    title = clean(c.getString(titleCol))
+                    fileTitle = clean(c.getString(titleCol))
                         ?: clean(c.getString(nameCol))
                         ?: "Unknown title",
-                    artist = clean(c.getString(artistCol)),
+                    fileArtist = clean(c.getString(artistCol)),
                     album = clean(c.getString(albumCol)),
                     genre = if (genreCol >= 0) clean(c.getString(genreCol)) else null,
                     year = c.getInt(yearCol).takeIf { it > 0 },
