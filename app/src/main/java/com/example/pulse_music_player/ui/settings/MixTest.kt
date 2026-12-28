@@ -179,7 +179,7 @@ internal fun MixTestSection(mixer: TestMixer, library: LibraryRepository, player
 }
 
 /** Shows a short message at the bottom of the screen. */
-private fun Context.toast(text: String) {
+internal fun Context.toast(text: String) {
     Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
 }
 

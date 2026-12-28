@@ -159,11 +159,11 @@ class PivotEditTest {
         val warnings = pivotWarnings(true, pool, 8 * minute, null)
         assertEquals(1, warnings.size)
         assertEquals(
-            "Only 2 tracks have energy 80 or more; a 8 min build-up needs about 3.",
+            "Only 2 songs have energy 80 or more; a 8 min build-up needs about 3.",
             warnings[0]
         )
         assertEquals(
-            "Only 1 track has energy 80 or more; a 8 min build-up needs about 3.",
+            "Only 1 song has energy 80 or more; a 8 min build-up needs about 3.",
             pivotWarnings(true, listOf(track(1, 90), track(2, 10)), 8 * minute, null)[0]
         )
     }
@@ -186,10 +186,10 @@ class PivotEditTest {
     fun aBadDropTrackIsWarnedAbout() {
         val pool = listOf(track(1, 95), track(2, 40), track(3, null), track(4, 90))
         assertEquals(
-            listOf("The chosen drop track is not in this playlist."),
+            listOf("The chosen drop song is not in this playlist."),
             pivotWarnings(true, pool, 0, 99)
         )
-        assertTrue(pivotWarnings(true, pool, 0, 2)[0].startsWith("The drop track has energy 40."))
+        assertTrue(pivotWarnings(true, pool, 0, 2)[0].startsWith("The drop song has energy 40."))
         assertTrue(pivotWarnings(true, pool, 0, 3)[0].contains("no energy set (counts as 50)"))
         assertTrue(pivotWarnings(true, pool, 0, 4).isEmpty())
     }
@@ -206,14 +206,14 @@ class PivotEditTest {
     fun summaryNamesEverythingOnOneLine() {
         val pivot = Pivot(1, 90 * minute, 8 * minute, PivotStyle.SMOOTH_RISE, 5, null)
         assertEquals(
-            "00:30 (1:30:00 after the start) · build-up 8 min · Smooth rise · drop track: Roar",
+            "00:30 (1:30:00 after the start) · build-up 8 min · Smooth rise · drop song: Roar",
             pivotSummary(pivot, "00:30", "Roar")
         )
         assertEquals(
-            "1:30:00 after the start · no build-up · Hard drop · drop track chosen automatically",
+            "1:30:00 after the start · no build-up · Hard drop · drop song chosen automatically",
             pivotSummary(Pivot(1, 90 * minute, 0), null, null)
         )
-        assertTrue(pivotSummary(pivot, null, null).endsWith("drop track: chosen track"))
+        assertTrue(pivotSummary(pivot, null, null).endsWith("drop song: chosen song"))
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.ui.icons.PulseIcons
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,12 @@ private val withoutArt = java.util.Collections.synchronizedSet(HashSet<Long>())
 
 /** The picture embedded in the audio file, or a music note when there is none. */
 @Composable
-fun CoverArt(mediaStoreId: Long?, modifier: Modifier = Modifier, maxPx: Int = 1024) {
+fun CoverArt(
+    mediaStoreId: Long?,
+    modifier: Modifier = Modifier,
+    maxPx: Int = 1024,
+    corner: Dp = 8.dp
+) {
     val context = LocalContext.current.applicationContext
     val key = "$mediaStoreId:$maxPx"
     val art by produceState<ImageBitmap?>(initialValue = cache.get(key), key) {
@@ -47,7 +53,7 @@ fun CoverArt(mediaStoreId: Long?, modifier: Modifier = Modifier, maxPx: Int = 10
             value = loaded
         }
     }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(corner)
     val image = art
 
     if (image != null) {
@@ -58,17 +64,26 @@ fun CoverArt(mediaStoreId: Long?, modifier: Modifier = Modifier, maxPx: Int = 10
             modifier = modifier.clip(shape)
         )
     } else {
+        // Many files have no picture. Three colours keep a list of them from looking empty,
+        // and the same song always gets the same one.
+        val colors = MaterialTheme.colorScheme
+        val (back, front) = when ((mediaStoreId ?: 0) % 3) {
+            0L -> colors.secondaryContainer to colors.onSecondaryContainer
+            1L -> colors.primaryContainer to colors.onPrimaryContainer
+            else -> colors.tertiaryContainer to colors.onTertiaryContainer
+        }
         Box(
             modifier = modifier
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(back),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = PulseIcons.Library,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxSize(0.5f)
+                tint = front,
+                // Half of a large cover would be a giant note.
+                modifier = Modifier.fillMaxSize(if (maxPx > 320) 0.3f else 0.5f)
             )
         }
     }

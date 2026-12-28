@@ -9,16 +9,10 @@ import com.example.pulse_music_player.ui.library.TrackMenu
 import com.example.pulse_music_player.ui.library.TrackDialogs
 import com.example.pulse_music_player.ui.library.SelectionBar
 import com.example.pulse_music_player.data.repo.TagRepository
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,12 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,14 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.pulse_music_player.data.db.PlaylistSummary
@@ -64,6 +52,15 @@ import com.example.pulse_music_player.playback.PlayerController
 import com.example.pulse_music_player.ui.library.LibrarySort
 import com.example.pulse_music_player.ui.library.formatDuration
 import com.example.pulse_music_player.ui.library.search
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.example.pulse_music_player.ui.components.EmptyState
+import com.example.pulse_music_player.ui.components.PlayBar
+import com.example.pulse_music_player.ui.components.ScreenTitle
+import com.example.pulse_music_player.ui.components.SongRow
+import com.example.pulse_music_player.ui.components.songCount
+import com.example.pulse_music_player.ui.icons.PulseIcons
 
 /** One playlist: play it, drag the handle to reorder, add or remove tracks. */
 @Composable
@@ -142,45 +139,20 @@ fun PlaylistDetailScreen(
     fun selectedTracks() = order.map { it.track }.filter { it.id in selected }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier.semantics { contentDescription = "Back" }
-            ) { Text("←", style = MaterialTheme.typography.titleLarge) }
-            Text(
-                text = playlist.name,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val total = formatDuration(order.sumOf { it.track.durationMs })
-            Text(
-                text = "${trackCountText(order.size)} · $total",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = { adding = true }, enabled = entries != null) {
-                Text("Add tracks")
+        ScreenTitle(playlist.name, onBack = onBack) {
+            IconButton(onClick = { adding = true }, enabled = entries != null) {
+                Icon(PulseIcons.Add, contentDescription = "Add songs")
             }
         }
 
         if (!selecting && order.isNotEmpty()) {
-            Row(Modifier.padding(horizontal = 8.dp)) {
-                Button(onClick = { player.play(order.map { it.track }, 0) }) { Text("Play") }
-                TextButton(onClick = { player.playShuffled(order.map { it.track }) }) {
-                    Text("Shuffle")
-                }
-            }
+            val total = formatDuration(order.sumOf { it.track.durationMs })
+            PlayBar(
+                note = "${songCount(order.size)} · $total",
+                enabled = true,
+                onPlay = { player.play(order.map { it.track }, 0) },
+                onShuffle = { player.playShuffled(order.map { it.track }) }
+            )
         }
 
         if (selecting) {
@@ -206,12 +178,12 @@ fun PlaylistDetailScreen(
         }
 
         if (entries?.isEmpty() == true) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    "This playlist is empty.",
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(24.dp)
-                )
+            EmptyState(
+                PulseIcons.Playlists,
+                "This playlist is empty",
+                modifier = Modifier.weight(1f)
+            ) {
+                Button(onClick = { adding = true }) { Text("Add songs") }
             }
         } else {
             LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -371,8 +343,10 @@ private class DragReorder(
     }
 }
 
-/** One song in the playlist. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * One song in the playlist. The [handle] carries the drag gesture. The surface lifts the row
+ * while it is [dragged], and a swipe to the right plays the song next.
+ */
 @Composable
 private fun EntryRow(
     track: Track,
@@ -394,45 +368,29 @@ private fun EntryRow(
     handle: Modifier,
     modifier: Modifier = Modifier
 ) {
-    val color =
-        if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .swipeActions(track.id, onRight = if (selected == null) onPlayNext else null),
         tonalElevation = if (dragged) 6.dp else 0.dp
     ) {
-        Row(
-            modifier = Modifier.combinedClickable(
-                onClick = onClick,
-                onLongClickLabel = "Select",
-                onLongClick = onLongClick
-            ),
-            verticalAlignment = Alignment.CenterVertically
+        SongRow(
+            track = track,
+            onClick = onClick,
+            current = current,
+            selected = selected,
+            onLongClick = onLongClick
         ) {
-            if (selected != null) {
-                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(16.dp))
-            } else {
-                Text(
-                    text = "≡",
-                    style = MaterialTheme.typography.headlineSmall,
+            // No handle or menu while songs are being chosen.
+            if (selected == null) {
+                Icon(
+                    PulseIcons.Drag,
+                    contentDescription = null,
                     modifier = handle
                         .semantics { contentDescription = "Drag to reorder" }
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .size(48.dp)
+                        .padding(12.dp)
                 )
-            }
-            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = "${track.artist ?: "Unknown artist"} · " +
-                            formatDuration(track.durationMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (selected == null) {
                 TrackMenu(
                     listOf(
                         MenuAction("Play next", run = onPlayNext),
@@ -441,7 +399,7 @@ private fun EntryRow(
                         MenuAction(
                             if (favorite) "Remove from favorites" else "Add to favorites"
                         ) { onFavorite(!favorite) },
-                        MenuAction("Track details", run = onDetails),
+                        MenuAction("Song details", run = onDetails),
                         MenuAction("Move up", canMoveUp) { onMove(-1) },
                         MenuAction("Move down", canMoveDown) { onMove(1) },
                         MenuAction("Remove from playlist", run = onRemove)
@@ -452,7 +410,7 @@ private fun EntryRow(
     }
 }
 
-/** Search the library and tick tracks. They are added in the order they were ticked. */
+/** Search the library and tick songs. They are added in the order they were ticked. */
 @Composable
 private fun TrackPicker(
     library: LibraryRepository,
@@ -470,6 +428,14 @@ private fun TrackPicker(
     BackHandler(onBack = onCancel)
 
     Column(modifier = modifier.fillMaxSize()) {
+        // The back arrow cancels.
+        ScreenTitle("Add songs", onBack = onCancel) {
+            Button(
+                onClick = { onAdd(picked.toList()) },
+                enabled = picked.isNotEmpty(),
+                modifier = Modifier.padding(end = 12.dp)
+            ) { Text("Add ${picked.size}") }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -477,48 +443,24 @@ private fun TrackPicker(
             placeholder = { Text("Search title, artist, album") },
             singleLine = true
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-        ) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
-            Button(
-                onClick = { onAdd(picked.toList()) },
-                enabled = picked.isNotEmpty()
-            ) { Text("Add ${picked.size}") }
-        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(count = visible.size, key = { visible[it].id }) { index ->
                 val track = visible[index]
                 val added = track.id in alreadyIn
                 val checked = added || track.id in pickedSet
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !added) {
-                            picked = if (checked) {
-                                picked.filter { it != track.id }.toLongArray()
-                            } else {
-                                picked + track.id
-                            }
+                SongRow(
+                    track = track,
+                    onClick = {
+                        picked = if (checked) {
+                            picked.filter { it != track.id }.toLongArray()
+                        } else {
+                            picked + track.id
                         }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // The whole row is the click target.
-                    Checkbox(checked = checked, onCheckedChange = null, enabled = !added)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val artist = track.artist ?: "Unknown artist"
-                        Text(
-                            text = if (added) "$artist · already added" else artist,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                    },
+                    selected = checked,
+                    enabled = !added,
+                    detail = if (added) "already added" else null
+                )
             }
         }
     }

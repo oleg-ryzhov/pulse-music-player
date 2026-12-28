@@ -30,14 +30,17 @@ data class Track(
     val bpm: Int? = null,
     val dropOffsetMs: Long? = null,
     val energySource: EnergySource = EnergySource.FILE,
-    /** Names corrected by the user or the mass rename. Null means the file's name is used. */
+    /**
+     * Names corrected by the user or the mass rename. Null means the file's name is used. An
+     * empty artist means that the user cleared it.
+     */
     val customTitle: String? = null,
     val customArtist: String? = null,
     /** True when the user chose [dropOffsetMs]. The song analysis must not change it then. */
     @ColumnInfo(defaultValue = "0") val momentByUser: Boolean = false
 ) {
     val title: String get() = customTitle ?: fileTitle
-    val artist: String? get() = customArtist ?: fileArtist
+    val artist: String? get() = (customArtist ?: fileArtist)?.ifBlank { null }
 }
 
 /**

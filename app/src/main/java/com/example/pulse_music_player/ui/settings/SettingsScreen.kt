@@ -36,10 +36,14 @@ import com.example.pulse_music_player.audio.AutoVolumeStore
 import com.example.pulse_music_player.data.backup.BackupRepository
 import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.mix.TestMixer
+import com.example.pulse_music_player.data.names.NameReview
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.diagnostics.ErrorLog
 import com.example.pulse_music_player.playback.PlayerController
 import kotlinx.coroutines.launch
+import androidx.compose.material3.Icon
+import com.example.pulse_music_player.ui.components.ScreenTitle
+import com.example.pulse_music_player.ui.icons.PulseIcons
 
 /** The Settings tab. */
 @Composable
@@ -50,6 +54,7 @@ fun SettingsScreen(
     libraryRepository: LibraryRepository,
     playerController: PlayerController,
     songGraphs: SongGraphs,
+    nameReview: NameReview,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -58,56 +63,60 @@ fun SettingsScreen(
     val autoVolume by enabled.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-
-        Section("Sound") {
-            ListItem(
-                modifier = Modifier.toggleable(
-                    value = autoVolume,
-                    role = Role.Switch,
-                    onValueChange = { on -> scope.launch { store.setEnabled(on) } }
-                ),
-                headlineContent = { Text("Auto volume") },
-                supportingContent = { Text("Turns quiet songs up") },
-                trailingContent = { Switch(checked = autoVolume, onCheckedChange = null) },
-                colors = rowColors()
-            )
-        }
-
-        Section("Background playback") {
-            LinkRow("Battery optimization", "Set Pulse to unrestricted so music keeps playing") {
-                context.open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
-            HorizontalDivider()
-            LinkRow("Notifications", "Needed for lock-screen controls") {
-                context.open(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    Column(modifier = modifier.fillMaxSize()) {
+        // Outside the scrolling part, so it lines up with the titles of the other tabs.
+        ScreenTitle("Settings")
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Section("Sound") {
+                ListItem(
+                    modifier = Modifier.toggleable(
+                        value = autoVolume,
+                        role = Role.Switch,
+                        onValueChange = { on -> scope.launch { store.setEnabled(on) } }
+                    ),
+                    headlineContent = { Text("Auto volume") },
+                    supportingContent = { Text("Turns quiet songs up") },
+                    trailingContent = { Switch(checked = autoVolume, onCheckedChange = null) },
+                    colors = rowColors()
                 )
             }
-            HorizontalDivider()
-            LinkRow("App settings", "Permissions, storage and battery for Pulse") {
-                context.open(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null)
+
+            Section("Background playback") {
+                LinkRow("Battery optimization", "Set Pulse to unrestricted so music keeps playing") {
+                    context.open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+                HorizontalDivider()
+                LinkRow("Notifications", "Needed for lock-screen controls") {
+                    context.open(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     )
-                )
+                }
+                HorizontalDivider()
+                LinkRow("App settings", "Permissions, storage and battery for Pulse") {
+                    context.open(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null)
+                        )
+                    )
+                }
             }
+
+            RenameSongsSection(nameReview)
+
+            SongGraphsSection(songGraphs)
+
+            MixTestSection(testMixer, libraryRepository, playerController)
+
+            DataSections(backupRepository, errorLog)
         }
-
-        SongGraphsSection(songGraphs)
-
-        MixTestSection(testMixer, libraryRepository, playerController)
-
-        DataSections(backupRepository, errorLog)
     }
 }
 
@@ -130,7 +139,7 @@ internal fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title) },
         supportingContent = { Text(detail) },
-        trailingContent = { Text("›", style = MaterialTheme.typography.titleLarge) },
+        trailingContent = { Icon(PulseIcons.Forward, contentDescription = null) },
         colors = rowColors()
     )
 }

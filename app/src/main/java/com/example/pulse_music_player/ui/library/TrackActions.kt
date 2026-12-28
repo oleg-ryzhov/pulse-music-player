@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -19,24 +21,30 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.pulse_music_player.PulseApp
 import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.TagRepository
 import com.example.pulse_music_player.data.repo.parseTagInput
 import com.example.pulse_music_player.playback.PlayerController
+import com.example.pulse_music_player.ui.icons.PulseIcons
 import kotlinx.coroutines.launch
 
 /** One entry of a row's three-dot menu. */
 class MenuAction(val label: String, val enabled: Boolean = true, val run: () -> Unit)
 
-/** The three-dot menu of a song. */
+/** The three-dot menu of a song, a folder, a playlist or a screen. */
 @Composable
 fun TrackMenu(actions: List<MenuAction>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) {
-            Text("⋮", style = MaterialTheme.typography.titleLarge)
+        IconButton(onClick = { open = true }) {
+            Icon(
+                PulseIcons.More,
+                contentDescription = "More options",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.forEach { action ->
@@ -54,7 +62,7 @@ fun TrackMenu(actions: List<MenuAction>) {
 }
 
 /**
- * The dialogs behind "Add to playlist", "Tag" and "Track details", shared by the library
+ * The dialogs behind "Add to playlist", "Tag" and "Song details", shared by the library
  * and playlist screens. A null argument means that dialog is closed.
  */
 @Composable
@@ -72,6 +80,7 @@ fun TrackDialogs(
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val renamer = (context as PulseApp).container.songRenamer
     val playlists by playlistRepository.playlists.collectAsState(initial = emptyList())
     val tags by tagRepository.allTags.collectAsState(initial = emptyList())
 
@@ -81,6 +90,7 @@ fun TrackDialogs(
         TrackSheet(
             track = details,
             tagRepository = tagRepository,
+            renamer = renamer,
             songGraphs = songGraphs,
             playerController = playerController,
             onDismiss = onDetailsClosed

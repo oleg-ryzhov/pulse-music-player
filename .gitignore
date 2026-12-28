@@ -17,3 +17,6 @@ local.properties
 # Signing keys
 *.keystore
 *.jks
+
+# The Kotlin compiler's temporary files
+.kotlin/

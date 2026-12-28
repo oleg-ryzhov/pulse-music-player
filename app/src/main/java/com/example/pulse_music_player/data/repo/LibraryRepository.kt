@@ -3,6 +3,7 @@ package com.example.pulse_music_player.data.repo
 import androidx.room.withTransaction
 import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.scan.FileDetails
 import com.example.pulse_music_player.data.scan.MediaScanner
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** How far the search for music on the phone is. */
 sealed interface ScanState {
@@ -64,6 +66,15 @@ class LibraryRepository(
     val scanState: StateFlow<ScanState> = _scanState.asStateFlow()
 
     val tracks: Flow<List<Track>> = database.trackDao().observeAll()
+
+    /** The last answer of [fileDetails], so the folders show at once when they are opened again. */
+    @Volatile
+    var lastFileDetails: Map<Long, FileDetails>? = null
+        private set
+
+    /** MediaStore id to where the file is now. Throws when the phone does not answer. */
+    suspend fun fileDetails(): Map<Long, FileDetails> =
+        withContext(Dispatchers.IO) { scanner.fileDetails() }.also { lastFileDetails = it }
 
     /** Call only when the audio permission is granted, and from the main thread. */
     fun rescan() {

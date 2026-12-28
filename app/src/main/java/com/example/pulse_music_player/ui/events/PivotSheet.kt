@@ -47,7 +47,7 @@ import java.time.ZoneId
 
 /**
  * Bottom sheet to set when the Pivot happens, how long the build-up is, its style and the
- * drop track. [durationMs] is the event length as typed in the editor right now. Nothing is
+ * drop song. [durationMs] is the event length as typed in the editor right now. Nothing is
  * stored here: [onSave] hands the new Pivot back.
  *
  * [poolTracks] is null while the playlist is loading, or when there is no playlist.
@@ -219,13 +219,13 @@ fun PivotSheet(
                 }
             }
 
-            Text("Drop track", style = MaterialTheme.typography.titleSmall)
+            Text("Drop song", style = MaterialTheme.typography.titleSmall)
             val dropTrack = poolTracks?.firstOrNull { it.id == dropTrackId }
             Text(
                 when {
-                    dropTrackId == null -> "Automatic: the highest-energy track not used earlier"
+                    dropTrackId == null -> "Automatic: the highest-energy song not used earlier"
                     dropTrack != null -> "${dropTrack.title} (energy ${dropTrack.energy ?: "not set"})"
-                    else -> "A chosen track that is not in this playlist"
+                    else -> "A chosen song that is not in this playlist"
                 },
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -233,7 +233,7 @@ fun PivotSheet(
                 OutlinedButton(
                     onClick = { picking = true },
                     enabled = !poolTracks.isNullOrEmpty()
-                ) { Text("Choose track") }
+                ) { Text("Choose song") }
                 if (dropTrackId != null) {
                     TextButton(onClick = { dropTrackId = null }) { Text("Automatic") }
                 }
@@ -261,7 +261,7 @@ fun PivotSheet(
                         val newAt = at
                         val newBuildUp = buildUp
                         if (newAt != null && newBuildUp != null) {
-                            // The offset belongs to one track, so a new drop track starts without it.
+                            // The offset belongs to one track, so a new drop song starts without it.
                             val keepOffset = dropTrackId == seed.dropTrackId
                             onSave(
                                 Pivot(
@@ -289,7 +289,7 @@ fun PivotSheet(
         }
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text("Choose the drop track") },
+            title = { Text("Choose the drop song") },
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(count = sorted.size, key = { sorted[it].id }) { index ->

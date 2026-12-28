@@ -19,7 +19,9 @@ There is no work after New Year. Whatever is not finished by December 30 is drop
 | `[DECIDED]` No skipping or requests inside the mix; pausing and rejoining on schedule must work | The mix is fixed. A request can be played separately, then the user rejoins |
 | `[DECIDED]` Energy graphs come from an algorithm on the phone | A text model can't hear a song. Pulse already decodes songs to measure loudness |
 | `[DECIDED]` Mass rename is a must-have | Many files came from a VK music bot in Telegram and have very bad names |
-| `[DECIDED]` Names change only inside Pulse, never in the files | Safe and reversible |
+| `[DECIDED]` Mass rename also renames the files on the phone, to `Artist - Title` (Dec 28; replaces "only inside Pulse") | The user wants the real files to have good names. Android asks for permission first, and Pulse keeps the old names for undo |
+| `[DECIDED]` Pulse shows the title large with the artist below it | The user's choice |
+| `[DECIDED]` A folder view next to the playlists, with the same folders as on the phone (Dec 28) | The user's request |
 | `[DECIDED]` One Pivot per event | One midnight |
 
 **Not planned:** several Pivots, speed graph, built-in LLM features, Pivot sound effects, live crossfade, skipping inside the mix.
@@ -135,8 +137,11 @@ decode each song, convert to 44.1 kHz stereo, apply gain and fades, add the over
 3. **Review:** old and new names side by side, with a checkbox each. Uncertain ones start unticked. Apply all together, with undo.
 4. **Leftovers:** copy the remaining names as numbered text, paste them into any AI chat, and paste the answer back. Check the pasted numbers and show the same review.
 
+- **Files on the phone:** the file becomes `Artist - Title` with its old extension. `[DECIDED]` Characters that Android does not allow in file names are replaced, and two files never get the same name. The names inside the music files (tags) are not rewritten. `[ASSUMED]`
+- Android 11 and newer ask once for a whole group of files. If the user refuses, nothing changes.
+- The old file names are kept, so undo also works for the files. Export the library again after renaming, because restore looks for songs by file name first.
 - The details sheet gets editable title and artist, and "Use the file's name".
-- Two layouts for lists: large title with small artist below it (default) `[DECIDED]`, or "Artist - Song".
+- Two layouts for lists: large title with small artist below it (default) `[DECIDED]`, or "Artist - Song" (only if time allows).
 - Search, sorting, the notification and the artist-spacing rule use the custom names.
 - The user's worst names (Dec 27), to be turned into tests. The right-hand columns are `[ASSUMED]` from the user's notes:
 

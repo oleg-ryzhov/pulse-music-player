@@ -5,8 +5,61 @@ What changed in every version, newest first.
 The version number is shown in Android under Settings > Apps > Pulse.
 
 
-VERSION 1.3  (December 27, 2026, in progress)
+VERSION 1.5  (December 28, 2026, in progress)
 ---------------------------------------------
+Main change: folders come first, and the whole app has a new look.
+
+New
+- The first tab is now called Music. It opens on your folders, laid out like on
+  the phone. Songs, albums and artists are next to them. Playlists keep their
+  own tab.
+- Pulse has its own colours, for light and dark mode.
+- The small player shows how far the song is. It hides when no song is loaded.
+- The big player also works with the phone held sideways.
+
+Better
+- Every list of songs looks the same: cover, large title, smaller artist, and
+  Play and Shuffle buttons above it.
+- Sorting, favorites and filters are in one row instead of two.
+- Search opens with the magnifying glass at the top.
+- Icons instead of typed symbols on all screens.
+
+Fixed (cleaning up names)
+- "Song - Remastered 2011" is no longer split into the wrong artist and title.
+- Turning the phone while Android asks for permission no longer loses typed
+  names, and titles typed by hand are never replaced by a suggestion.
+- Pressing Rename or Undo twice does it only once.
+- One file that can't be renamed no longer stops the undo of the others.
+- Undo keeps names that you changed after the renaming.
+- An artist that you removed stays removed.
+- On Android 8 to 10, songs that already have a good name are not suggested again.
+- Websites are no longer suggested as the artist, and titles such as
+  "Monday, Monday" stay whole.
+
+
+VERSION 1.4  (December 28, 2026)
+---------------------------------------------
+Main change: folders, and good names for all songs.
+
+New
+- Folders: next to your playlists you can see the same folders as on your phone.
+  You can play a folder, shuffle it, queue it or add it to a playlist.
+- Settings > Clean up song names. Pulse suggests better names, you tick the ones
+  you like, and the files on your phone are renamed to "Artist - Title".
+  Android asks you to allow it. You can undo the last rename.
+- For names that Pulse can't work out: type them, search online, or copy them
+  into any AI chat and paste the answer back.
+- You can edit the title and artist in a song's details.
+
+Good to know
+- "Search online" sends the names of the unclear songs to musicbrainz.org.
+  Nothing is sent unless you press it.
+- Export your library again after renaming, because an older export may not
+  recognise the renamed files.
+
+
+VERSION 1.3  (December 27, 2026)
+--------------------------------
 Main change: Pulse knows how the energy of each song changes.
 
 New

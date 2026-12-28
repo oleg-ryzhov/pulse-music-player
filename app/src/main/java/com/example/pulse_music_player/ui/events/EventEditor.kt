@@ -51,6 +51,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.example.pulse_music_player.ui.components.ScreenTitle
 
 private const val DEFAULT_LENGTH_MS = 2 * 60 * 60_000L
 
@@ -192,132 +193,131 @@ fun EventEditor(
         return
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            if (event == null) "New event" else "Edit event",
-            style = MaterialTheme.typography.headlineSmall
-        )
-
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(MAX_EVENT_NAME) },
-            label = { Text("Name (required)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Text("Starts", style = MaterialTheme.typography.titleSmall)
-        Text(startAt?.let { formatEventStart(it, zone, is24Hour) } ?: "No time set")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pickingDate = true }) { Text("Date") }
-            OutlinedButton(onClick = { pickingTime = true }, enabled = startAt != null) {
-                Text("Time")
-            }
-            if (startAt != null) {
-                TextButton(onClick = { startAt = null }) { Text("Clear") }
-            }
-        }
-        if (startAt?.let { it < System.currentTimeMillis() } == true) {
-            Text("This time has already passed.", color = MaterialTheme.colorScheme.error)
-        }
-
-        Text("Length", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The title stays put while the form below it scrolls.
+    Column(modifier = modifier.fillMaxSize()) {
+        ScreenTitle(if (event == null) "New event" else "Edit event", onBack = onClose)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             OutlinedTextField(
-                value = hours,
-                onValueChange = { text -> hours = text.filter { it.isDigit() }.take(2) },
-                label = { Text("Hours") },
+                value = name,
+                onValueChange = { name = it.take(MAX_EVENT_NAME) },
+                label = { Text("Name (required)") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = minutes,
-                onValueChange = { text -> minutes = text.filter { it.isDigit() }.take(2) },
-                label = { Text("Minutes") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
-            )
-        }
-        if (duration == null) {
-            Text(
-                "Use 1 minute to 24 hours, with minutes from 0 to 59.",
-                color = MaterialTheme.colorScheme.error
-            )
-        }
 
-        Text("Music from", style = MaterialTheme.typography.titleSmall)
-        Box {
-            OutlinedButton(onClick = { poolMenu = true }) {
-                Text(pool?.let { "${it.name} (${it.trackCount})" } ?: "No playlist")
+            Text("Starts", style = MaterialTheme.typography.titleSmall)
+            Text(startAt?.let { formatEventStart(it, zone, is24Hour) } ?: "No time set")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickingDate = true }) { Text("Date") }
+                OutlinedButton(onClick = { pickingTime = true }, enabled = startAt != null) {
+                    Text("Time")
+                }
+                if (startAt != null) {
+                    TextButton(onClick = { startAt = null }) { Text("Clear") }
+                }
             }
-            DropdownMenu(expanded = poolMenu, onDismissRequest = { poolMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("No playlist") },
-                    onClick = {
-                        poolId = null
-                        poolMenu = false
-                    }
+            if (startAt?.let { it < System.currentTimeMillis() } == true) {
+                Text("This time has already passed.", color = MaterialTheme.colorScheme.error)
+            }
+
+            Text("Length", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = hours,
+                    onValueChange = { text -> hours = text.filter { it.isDigit() }.take(2) },
+                    label = { Text("Hours") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
                 )
-                playlists.forEach { playlist ->
+                OutlinedTextField(
+                    value = minutes,
+                    onValueChange = { text -> minutes = text.filter { it.isDigit() }.take(2) },
+                    label = { Text("Minutes") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (duration == null) {
+                Text(
+                    "Use 1 minute to 24 hours, with minutes from 0 to 59.",
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            Text("Music from", style = MaterialTheme.typography.titleSmall)
+            Box {
+                OutlinedButton(onClick = { poolMenu = true }) {
+                    Text(pool?.let { "${it.name} (${it.trackCount})" } ?: "No playlist")
+                }
+                DropdownMenu(expanded = poolMenu, onDismissRequest = { poolMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text("${playlist.name} (${playlist.trackCount})") },
+                        text = { Text("No playlist") },
                         onClick = {
-                            poolId = playlist.id
+                            poolId = null
                             poolMenu = false
                         }
                     )
+                    playlists.forEach { playlist ->
+                        DropdownMenuItem(
+                            text = { Text("${playlist.name} (${playlist.trackCount})") },
+                            onClick = {
+                                poolId = playlist.id
+                                poolMenu = false
+                            }
+                        )
+                    }
                 }
             }
-        }
 
-        Text("Energy and Pivot", style = MaterialTheme.typography.titleSmall)
-        when {
-            event != null && curveBeingEdited == null ->
-                Text(if (loadFailed) "Could not load the curve." else "Loading the curve…")
-            duration == null -> Text("Fix the length to see the curve.")
-            else -> {
-                val shown = curveBeingEdited?.let { normalizeCurve(decodeCurve(it), duration) }
-                    ?: defaultCurve(duration)
-                CurveView(shown, duration, pivot = pivot)
-                if (pivot == null) {
-                    Text("No Pivot. Add one in the editor for a big moment, like midnight.")
-                } else {
-                    val clock = startAt?.let { formatEventStart(it + pivot.atOffsetMs, zone, is24Hour) }
-                    val dropTitle = poolTracks?.firstOrNull { it.id == pivot.dropTrackId }?.title
-                    Text(pivotSummary(pivot, clock, dropTitle))
-                }
-                OutlinedButton(onClick = { editingCurve = true }) { Text("Edit energy and Pivot") }
-                if (pivotProblemText != null) {
-                    Text(
-                        "$pivotProblemText Edit or remove the Pivot to save.",
-                        color = MaterialTheme.colorScheme.error
-                    )
+            Text("Energy and Pivot", style = MaterialTheme.typography.titleSmall)
+            when {
+                event != null && curveBeingEdited == null ->
+                    Text(if (loadFailed) "Could not load the curve." else "Loading the curve…")
+                duration == null -> Text("Fix the length to see the curve.")
+                else -> {
+                    val shown = curveBeingEdited?.let { normalizeCurve(decodeCurve(it), duration) }
+                        ?: defaultCurve(duration)
+                    CurveView(shown, duration, pivot = pivot)
+                    if (pivot == null) {
+                        Text("No Pivot. Add one in the editor for a big moment, like midnight.")
+                    } else {
+                        val clock = startAt?.let { formatEventStart(it + pivot.atOffsetMs, zone, is24Hour) }
+                        val dropTitle = poolTracks?.firstOrNull { it.id == pivot.dropTrackId }?.title
+                        Text(pivotSummary(pivot, clock, dropTitle))
+                    }
+                    OutlinedButton(onClick = { editingCurve = true }) { Text("Edit energy and Pivot") }
+                    if (pivotProblemText != null) {
+                        Text(
+                            "$pivotProblemText Edit or remove the Pivot to save.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
-        }
 
-        if (failed) {
-            Text("Could not save the event.", color = MaterialTheme.colorScheme.error)
-        }
+            if (failed) {
+                Text("Could not save the event.", color = MaterialTheme.colorScheme.error)
+            }
 
-        val canSave = !saving && cleanEventName(name) != null && duration != null &&
-                pivotProblemText == null && loadSettled
-        Button(
-            onClick = { save(preview = true) },
-            enabled = canSave && pool != null
-        ) { Text("Save and preview plan") }
-        if (pool == null) Text("Choose a playlist to preview the plan.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { save(preview = false) }, enabled = canSave) { Text("Save") }
-            TextButton(onClick = onClose) { Text("Cancel") }
+            val canSave = !saving && cleanEventName(name) != null && duration != null &&
+                    pivotProblemText == null && loadSettled
+            Button(
+                onClick = { save(preview = true) },
+                enabled = canSave && pool != null
+            ) { Text("Save and preview plan") }
+            if (pool == null) Text("Choose a playlist to preview the plan.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { save(preview = false) }, enabled = canSave) { Text("Save") }
+                TextButton(onClick = onClose) { Text("Cancel") }
+            }
         }
     }
 

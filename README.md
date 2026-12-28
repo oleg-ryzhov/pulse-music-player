@@ -9,26 +9,41 @@ This file explains what the app does and how it is built. Other documents:
 - [docs/new-year-plan.md](docs/new-year-plan.md): what is planned next
 - [HANDOFF.md](HANDOFF.md): detailed working notes for whoever continues the development
 
-Pulse needs Android 8.0 or newer. It has no ads and no account, and today it sends nothing to the
-internet.
+Pulse needs Android 8.0 or newer. It has no ads and no account. It uses the internet for one thing
+only: if you press "Search online" while cleaning up song names, it sends those names to
+[MusicBrainz](https://musicbrainz.org), a free music encyclopedia.
 
 ## What it can do
 
-### Library
-- Finds the music on the phone and shows it as songs, albums or artists, in a list or a grid.
-- Searches, sorts and filters by energy, genre and tags.
+### Music
+- Opens on the folders of the phone, laid out exactly as they are there. A folder can be played,
+  shuffled, queued or added to a playlist, including the folders inside it.
+- The same music can also be seen as songs, albums or artists. Songs come as a list or a grid, and
+  can be sorted and filtered by energy, genre and tags.
+- Search looks through all of the music.
 - Swipe a song right to play it next. Press and hold to select several songs, then queue them, tag
   them or add them to a playlist.
-- The three-dot menu opens the song's details: energy, BPM, genre, tags and its energy graph.
+- The three-dot menu opens the song's details: title, artist, energy, BPM, genre, tags and its energy
+  graph.
 
 ### Player
 - Plays in the background, with controls in the notification and on the lock screen.
+- A small player above the tabs shows the current song. Tap it for the full player.
 - Swipe the cover to change songs. The queue can be reordered, cleared and saved as a playlist.
 - Shuffle, repeat, favorites and a sleep timer.
 - Auto volume (in Settings) turns quiet songs up.
 
 ### Playlists
-- Create, rename, reorder and delete playlists. Deleting a playlist never deletes music.
+- An addition to the folders: create, rename, reorder and delete playlists. Deleting a playlist never deletes music.
+
+### Cleaning up song names (new in 1.4)
+- Settings > Clean up song names finds names such as `01. Artist_-_Song [@some_bot].mp3` and suggests
+  better ones. Every new name is shown first, and only ticked songs change.
+- The files on the phone are renamed to `Artist - Title`. Android asks for permission. Pulse shows the
+  title large with the artist below it.
+- Unclear names can be typed, searched online, or copied into any AI chat and pasted back.
+- The last rename can be undone. The music and the information inside the files never change.
+- Renaming files needs Android 11 or newer. On older phones only the names in Pulse change.
 
 ### Song energy graphs (new in 1.3)
 - Pulse listens to every song once and draws how its energy changes from start to end.
@@ -63,21 +78,29 @@ and WorkManager (background work). The code is in
 
 | Folder | What is in it |
 |---|---|
-| `engine/` | Planning, energy graphs and mixing. Plain Kotlin without Android, so it is easy to test |
+| `engine/` | Planning, energy graphs, mixing and the rules for song names. Plain Kotlin without Android, so it is easy to test |
 | `audio/` | Reads songs as raw sound, writes M4A files, measures loudness and energy |
 | `playback/` | The playback service, the queue, auto volume and running an event |
 | `data/db/` | Database tables, queries and migrations. `AppContainer` creates the app's shared objects |
 | `data/scan/`, `data/repo/` | Finding music on the phone; reading and changing the library, playlists and events |
 | `data/backup/` | Export and restore |
+| `data/names/` | Renaming songs and files, undo, and the MusicBrainz search |
 | `data/graph/`, `data/mix/` | Measuring the library in the background; making the test mix |
 | `diagnostics/` | The error log |
-| `ui/` | All screens, one folder per area |
+| `ui/` | All screens, one folder per area. `ui/theme/` has the colours and text sizes, `ui/components/` the titles, rows and buttons that all screens share |
 
 ### How a song becomes a graph
 1. `SongDecoder` turns the file into raw sound.
 2. `GraphMeter` measures loudness, brightness and the amount of new sound over time.
 3. The three values are saved in the database. `SongEnergy` combines them into 0 to 100 and looks
    for the big moment, so the formula can be improved without measuring again.
+
+### How a song gets a better name
+1. `NameCleaner` removes links, bot names, track numbers and labels such as "Official Video", and
+   finds out which part is the artist. It marks the names it is not sure about.
+2. `NameReview` holds the list on the screen, so typed names survive a visit to another tab.
+3. `SongRenamer` first writes the old names to a file (`RenameLog`), then changes the database, then
+   renames the files one by one. Two files in a folder never get the same name.
 
 ### How a mix is made
 1. Every song is checked for its loudness and for silence at its start and end.

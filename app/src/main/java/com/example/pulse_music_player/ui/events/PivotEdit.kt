@@ -110,10 +110,10 @@ fun pivotWarnings(
     if (dropTrackId != null) {
         val drop = pool.firstOrNull { it.id == dropTrackId }
         if (drop == null) {
-            warnings += "The chosen drop track is not in this playlist."
+            warnings += "The chosen drop song is not in this playlist."
         } else if ((drop.energy ?: UNKNOWN_ENERGY) < HIGH_ENERGY) {
             val level = drop.energy?.let { "has energy $it" } ?: "has no energy set (counts as $UNKNOWN_ENERGY)"
-            warnings += "The drop track $level. A drop works best with energy $HIGH_ENERGY or more."
+            warnings += "The drop song $level. A drop works best with energy $HIGH_ENERGY or more."
         }
     }
 
@@ -122,7 +122,7 @@ fun pivotWarnings(
         val needed = ceil(buildUpMs / average).toInt() + if (dropTrackId == null) 1 else 0
         val available = pool.count { it.id != dropTrackId && (it.energy ?: UNKNOWN_ENERGY) >= HIGH_ENERGY }
         if (available < needed) {
-            val have = if (available == 1) "Only 1 track has" else "Only $available tracks have"
+            val have = if (available == 1) "Only 1 song has" else "Only $available songs have"
             warnings += "$have energy $HIGH_ENERGY or more; a ${formatEventLength(buildUpMs)} " +
                 "build-up needs about $needed."
         }
@@ -145,8 +145,8 @@ fun pivotSummary(pivot: Pivot, clockText: String?, dropTitle: String?): String {
     }
     val buildUp = if (pivot.buildUpMs == 0L) "no build-up" else "build-up ${formatEventLength(pivot.buildUpMs)}"
     val drop = when {
-        pivot.dropTrackId == null -> "drop track chosen automatically"
-        else -> "drop track: ${dropTitle ?: "chosen track"}"
+        pivot.dropTrackId == null -> "drop song chosen automatically"
+        else -> "drop song: ${dropTitle ?: "chosen song"}"
     }
     return listOf(time, buildUp, pivotStyleLabel(pivot.style), drop).joinToString(" · ")
 }

@@ -1,5 +1,10 @@
 package com.example.pulse_music_player.ui.library
 
+import com.example.pulse_music_player.ui.icons.PulseIcons
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -37,19 +42,30 @@ fun SelectionBar(
     onCancel: () -> Unit,
     onRemove: (() -> Unit)? = null
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$count selected", modifier = Modifier.weight(1f))
-            TextButton(onClick = onSelectAll) { Text("All") }
-            TextButton(onClick = onCancel) { Text("Cancel") }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            TextButton(onClick = onPlayNext, enabled = count > 0) { Text("Play next") }
-            TextButton(onClick = onQueue, enabled = count > 0) { Text("Queue") }
-            TextButton(onClick = onAdd, enabled = count > 0) { Text("Add to…") }
-            TextButton(onClick = onTag, enabled = count > 0) { Text("Tag…") }
-            if (onRemove != null) {
-                TextButton(onClick = onRemove, enabled = count > 0) { Text("Remove") }
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onCancel) {
+                    Icon(PulseIcons.Close, contentDescription = "Stop selecting")
+                }
+                Text(
+                    "$count selected",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onSelectAll) { Text("Select all") }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+                TextButton(onClick = onPlayNext, enabled = count > 0) { Text("Play next") }
+                TextButton(onClick = onQueue, enabled = count > 0) { Text("Queue") }
+                TextButton(onClick = onAdd, enabled = count > 0) { Text("Add to…") }
+                TextButton(onClick = onTag, enabled = count > 0) { Text("Tag…") }
+                if (onRemove != null) {
+                    TextButton(onClick = onRemove, enabled = count > 0) { Text("Remove") }
+                }
             }
         }
     }

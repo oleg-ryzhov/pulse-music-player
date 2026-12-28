@@ -1,6 +1,6 @@
-# Pulse: Project Handoff (updated Dec 27, 2026, New Year plan)
+# Pulse: Project Handoff (updated Dec 28, 2026, New Year plan)
 
-## CURRENT STATUS (Dec 27)
+## CURRENT STATUS (Dec 28)
 - **The plan is now `docs/new-year-plan.md`.** `[DECIDED]` The update blocks below are history; where they disagree with it, the plan wins.
 - Goal: a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
 - **Package A (export and restore) is done** and works on the user's phone, plus "Share error log" in Settings, because the phone has no USB debugging. Code: `data/backup/`, `diagnostics/ErrorLog.kt`, `ui/settings/DataSettings.kt`.
@@ -16,9 +16,15 @@
 - Builds use `pulse-debug.keystore` in the project root when it is there (ignored by Git). The phone accepts updates signed with it, and refuses others.
 - Gradle filter trap: `--tests "*settings*"` is expanded to `settings.gradle.kts` by the Windows wrapper and silently matches nothing. Use the class name.
 - Not tested: no phone results are recorded for anything since S13, including events, auto volume, the Pivot and the everyday player features.
-- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song; title and artist can't be edited yet.
+- Known gaps: the Pivot song starts at the Pivot instead of its big moment landing there; the planner knows one energy number per song.
+- **Package F (names) and a folder view**, app version 1.4, branch `package-f-folders-names`. Folders: `ui/library/FolderTree.kt` (pure) and `FoldersView.kt`, a tab on the Playlists screen. Names: `engine/names/` has the rules, `data/names/SongRenamer.kt` renames in Pulse and on the phone, `RenameLog.kt` keeps the old names in `filesDir/old-names.json`, `NameReview.kt` is the state behind `ui/settings/RenameSongs.kt`.
+- Renaming files needs Android's permission (`MediaStore.createWriteRequest`, at most 2,000 files at once, Android 11+). A renamed file must keep its MediaStore id, or a scan would delete the song with its tags and playlist places.
+- MusicBrainz blocks apps that ask more than once a second. The request names only the app and its version; the user has not agreed to send a contact address.
 - Documentation the user asked for: `README.md` explains the app, `docs/VERSIONS.txt` explains every version. Update both with every change.
-- **Next:** the user updates to 1.3, lets the measuring finish, repeats the 3-song mix to get its "made in" time, and checks the graphs of Dream On, Enter Sandman and For Whom The Bell Tolls. Then E and C2.
+- **Version 1.5 (folders first, new look, 11 naming fixes) is written but not finished**, same branch. The Music tab opens on the folders, not the Playlists screen; Songs, Albums and Artists sit beside them. Shared rows and buttons: `ui/components/Components.kt`; colours: `ui/theme/`. Held sideways, the tabs move to a rail on the left (`isShortScreen`).
+- 1.5 checked on the emulator: all unit tests; folders, search, choosing songs, player, queue, playlists, albums, grid, dark theme, sideways; renaming with Deny, Allow and rotation. **Not checked:** `/code-review high`, the 15 emulator tests, undo of a renaming, large text after its tab fix, Back with an empty search (fixed after the last run), event preview, sleep timer, dragging, SD card, real music.
+- **Next for 1.5:** do those checks, fix what they find, take "in progress" out of `docs/VERSIONS.txt`, then send the APK to the phone. Then package E and C2 of the plan. The lines below about 1.4 apply to 1.5.
+- **Next:** the user updates to 1.4 (1.3 never reached the phone), tries the folders and renames a few songs before all of them, lets the measuring finish, repeats the 3-song mix to get its "made in" time, and checks the graphs of Dream On, Enter Sandman and For Whom The Bell Tolls. Then E and C2.
 - Do not uninstall Pulse from the phone before its data is exported.
 
 ## UPDATE (Dec 23, check and polish)

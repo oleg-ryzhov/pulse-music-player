@@ -389,7 +389,7 @@ class BackupRepository(
             fun titles(places: List<Int>) = places.map { place ->
                 val track = backup.tracks[place]
                 val title = track.customTitle ?: track.title
-                (track.customArtist ?: track.artist)?.let { "$it - $title" } ?: title
+                (track.customArtist ?: track.artist)?.ifBlank { null }?.let { "$it - $title" } ?: title
             }
             RestoreSummary(
                 exportedAt = backup.exportedAt,

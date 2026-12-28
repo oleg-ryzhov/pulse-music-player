@@ -12,7 +12,9 @@ data class FileDetails(
     /** Such as "Music/Rock/". */
     val folder: String?,
     val sizeBytes: Long?,
-    val genre: String?
+    val genre: String?,
+    /** Android's id of the storage the file is on. Null before Android 10. */
+    val storage: String? = null
 )
 
 /** Reads music files from MediaStore. The caller must hold the audio permission. */
@@ -86,12 +88,14 @@ class MediaScanner(private val resolver: ContentResolver) {
             add(pathColumn)
             add(MediaStore.Audio.Media.SIZE)
             if (hasGenre) add(MediaStore.Audio.Media.GENRE)
+            if (hasFolder) add(MediaStore.Audio.Media.VOLUME_NAME)
         }.toTypedArray()
         val cursor = resolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, null, null, null
         ) ?: error("The phone's media library did not respond")
 
         return cursor.use { c ->
+            val storageCol = c.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
             buildMap {
                 while (c.moveToNext()) {
                     val path = c.getString(2)
@@ -101,7 +105,8 @@ class MediaScanner(private val resolver: ContentResolver) {
                             fileName = c.getString(1),
                             folder = if (hasFolder) path else path?.substringBeforeLast('/'),
                             sizeBytes = c.getLong(3).takeIf { it > 0 },
-                            genre = if (hasGenre) clean(c.getString(4)) else null
+                            genre = if (hasGenre) clean(c.getString(4)) else null,
+                            storage = if (storageCol >= 0) c.getString(storageCol) else null
                         )
                     )
                 }

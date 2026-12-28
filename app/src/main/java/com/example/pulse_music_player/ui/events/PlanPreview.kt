@@ -17,7 +17,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.pulse_music_player.ui.components.ScreenTitle
+import com.example.pulse_music_player.ui.components.UNKNOWN_ARTIST
 
 /** Energies this close count as equal, so Regenerate has something to choose between. */
 private const val TIE_TOLERANCE = 5
@@ -134,7 +135,7 @@ fun PlanPreview(
             if (!repository.savePlan(event.id, plan)) {
                 message = "Could not save the plan."
             } else if (regenerate && plan.map { it.trackId } == stored.map { it.trackId }) {
-                message = "Same plan: no other track fits the curve closely enough."
+                message = "Same plan: no other song fits the curve closely enough."
             }
         }
         preview = Preview(details, byId, plan)
@@ -170,10 +171,9 @@ fun PlanPreview(
 
     val shown = preview
     LazyColumn(modifier.fillMaxSize()) {
+        item { ScreenTitle(event.name, onBack = onClose) }
         item {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                TextButton(onClick = onClose) { Text("← Events") }
-                Text(event.name, style = MaterialTheme.typography.headlineSmall)
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 if (shown != null) {
                     val pivot = shown.details.pivot?.let {
                         it.copy(atOffsetMs = running?.pivotAtMs ?: it.atOffsetMs)
@@ -214,7 +214,7 @@ fun PlanPreview(
                     Text(if (busy) "Planning…" else "Regenerate")
                 }
                 Text(
-                    "Changed the playlist or a track's energy? Tap Regenerate.",
+                    "Changed the playlist or a song's energy? Tap Regenerate.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -236,11 +236,11 @@ fun PlanPreview(
             ListItem(
                 overlineContent = { Text(time) },
                 headlineContent = {
-                    Text(track?.title ?: "Missing track", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track?.title ?: "Missing song", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 supportingContent = {
                     Text(
-                        "${track?.artist ?: "Unknown artist"} · " +
+                        "${track?.artist ?: UNKNOWN_ARTIST} · " +
                             (track?.energy?.let { "energy $it" } ?: "no energy set"),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -253,7 +253,7 @@ fun PlanPreview(
 }
 
 private fun warningText(warning: PlanWarning): String = when (warning) {
-    PlanWarning.NoTracks -> "The playlist has no playable tracks."
+    PlanWarning.NoTracks -> "The playlist has no playable songs."
     is PlanWarning.PoolTooSmall ->
         "Not enough music: ${formatOffset(warning.coveredMs)} of ${formatOffset(warning.eventMs)}."
     is PlanWarning.ArtistRepeats -> "The same artist plays twice in a row ${warning.count} time(s)."

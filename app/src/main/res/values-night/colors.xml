@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Must match NightColors.background in Color.kt. -->
+    <color name="window">#FF0F0F1E</color>
+</resources>

@@ -7,6 +7,10 @@ import com.example.pulse_music_player.data.db.PulseDatabase
 import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.mix.MixState
 import com.example.pulse_music_player.data.mix.TestMixer
+import com.example.pulse_music_player.data.names.MusicBrainz
+import com.example.pulse_music_player.data.names.NameReview
+import com.example.pulse_music_player.data.names.RenameLog
+import com.example.pulse_music_player.data.names.SongRenamer
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
@@ -43,15 +47,29 @@ class AppContainer(context: Context) {
         )
     }
 
+    private val appVersion: String by lazy {
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "?"
+    }
+
     val backupRepository: BackupRepository by lazy {
-        val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
         BackupRepository(
             database, MediaScanner(appContext.contentResolver), appContext.contentResolver,
-            version ?: "?", errorLog::record
+            appVersion, errorLog::record
         )
     }
 
     val testMixer: TestMixer by lazy { TestMixer(appContext, errorLog::record) }
+
+    val songRenamer: SongRenamer by lazy {
+        SongRenamer(
+            database, libraryRepository, appContext.contentResolver,
+            RenameLog(appContext.filesDir.resolve("old-names.json")), errorLog::record
+        )
+    }
+
+    val nameReview: NameReview by lazy {
+        NameReview(songRenamer, libraryRepository, trackDao, MusicBrainz(appVersion), errorLog::record)
+    }
 
     val tagRepository: TagRepository by lazy { TagRepository(database) }
 

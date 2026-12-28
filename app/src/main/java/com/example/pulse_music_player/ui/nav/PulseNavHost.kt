@@ -14,7 +14,7 @@ import com.example.pulse_music_player.ui.settings.SettingsScreen
 
 /** The tabs at the bottom of the screen. */
 enum class PulseTab(val label: String, val icon: ImageVector) {
-    Library("Library", PulseIcons.Library),
+    Library("Music", PulseIcons.Library),
     Playlists("Playlists", PulseIcons.Playlists),
     Events("Events", PulseIcons.Events),
     Settings("Settings", PulseIcons.Settings)
@@ -52,6 +52,7 @@ fun PulseNavHost(
                 container.libraryRepository,
                 container.playerController,
                 container.songGraphs,
+                container.nameReview,
                 modifier
             )
         }

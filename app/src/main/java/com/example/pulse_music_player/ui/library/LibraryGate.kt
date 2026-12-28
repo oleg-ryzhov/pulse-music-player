@@ -12,8 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.pulse_music_player.PulseApp
+import com.example.pulse_music_player.ui.components.EmptyState
+import com.example.pulse_music_player.ui.icons.PulseIcons
 
 private val audioPermission: String
     get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -82,35 +82,35 @@ fun LibraryGate(modifier: Modifier = Modifier) {
         return
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
+    EmptyState(
+        PulseIcons.Library,
+        "Your music goes here",
+        modifier = modifier,
+        text = "Pulse needs permission to read the music files on this phone."
     ) {
-        Text(
-            text = "Pulse needs access to your audio files to build the library.",
-            textAlign = TextAlign.Center
-        )
-        Button(onClick = { launcher.launch(audioPermission) }) {
-            Text("Allow access")
-        }
-        if (denied) {
-            Text(
-                text = "If no prompt appears, allow the permission in system settings.",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall
-            )
-            TextButton(onClick = {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null)
-                    )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Button(onClick = { launcher.launch(audioPermission) }) {
+                Text("Allow access")
+            }
+            if (denied) {
+                Text(
+                    text = "If no prompt appears, allow the permission in system settings.",
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall
                 )
-            }) {
-                Text("Open settings")
+                TextButton(onClick = {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null)
+                        )
+                    )
+                }) {
+                    Text("Open settings")
+                }
             }
         }
     }

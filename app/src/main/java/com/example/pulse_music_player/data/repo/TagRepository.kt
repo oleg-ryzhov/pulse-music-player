@@ -10,15 +10,20 @@ import com.example.pulse_music_player.data.db.TrackTag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** What the track sheet can change. Title, artist and album always come from the file. */
+/** What the track sheet can change. */
 data class TrackEdit(
     val energy: Int?,
     val energySource: EnergySource,
     val bpm: Int?,
     val genre: String?,
     /** Null leaves the big moment as it is, also when the analysis finds one meanwhile. */
-    val moment: MomentEdit? = null
+    val moment: MomentEdit? = null,
+    /** Null leaves the names as they are. */
+    val name: NameEdit? = null
 )
+
+/** Names that replace the ones in the file. Null means: use the file's own name again. */
+data class NameEdit(val title: String?, val artist: String?)
 
 /** [ms] is where the big moment begins, or null for a song without one. */
 data class MomentEdit(val ms: Long?, val byUser: Boolean)
@@ -90,7 +95,9 @@ class TagRepository(private val database: PulseDatabase) {
                     bpm = edit.bpm,
                     genre = edit.genre,
                     dropOffsetMs = if (edit.moment != null) edit.moment.ms else track.dropOffsetMs,
-                    momentByUser = edit.moment?.byUser ?: track.momentByUser
+                    momentByUser = edit.moment?.byUser ?: track.momentByUser,
+                    customTitle = if (edit.name != null) edit.name.title else track.customTitle,
+                    customArtist = if (edit.name != null) edit.name.artist else track.customArtist
                 )
             )
 
