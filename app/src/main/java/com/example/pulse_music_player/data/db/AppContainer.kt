@@ -14,6 +14,7 @@ import com.example.pulse_music_player.data.names.MusicBrainz
 import com.example.pulse_music_player.data.names.NameReview
 import com.example.pulse_music_player.data.names.RenameLog
 import com.example.pulse_music_player.data.names.SongRenamer
+import com.example.pulse_music_player.data.repo.EventMusicLoader
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
@@ -88,6 +89,10 @@ class AppContainer(context: Context) {
     val playlistRepository: PlaylistRepository by lazy { PlaylistRepository(database) }
 
     val eventRepository: EventRepository by lazy { EventRepository(database) }
+
+    val eventMusic: EventMusicLoader by lazy {
+        EventMusicLoader(database, eventRepository, playlistRepository)
+    }
 
     val playerController: PlayerController by lazy { PlayerController(appContext) }
 

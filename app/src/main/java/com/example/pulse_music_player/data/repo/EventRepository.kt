@@ -4,8 +4,10 @@ import androidx.room.withTransaction
 import com.example.pulse_music_player.data.db.CurvePoint
 import com.example.pulse_music_player.data.db.Event
 import com.example.pulse_music_player.data.db.Pivot
+import com.example.pulse_music_player.data.db.PlacedSong
 import com.example.pulse_music_player.data.db.PlanItem
 import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.engine.Placement
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -15,7 +17,9 @@ data class EventDetails(
     val event: Event,
     val curve: List<EnergyPoint>,
     val pivot: Pivot?,
-    val plan: List<PlanItem>
+    val plan: List<PlanItem>,
+    /** Songs the user gave a fixed time. */
+    val placed: List<Placement> = emptyList()
 )
 
 /**
@@ -37,7 +41,8 @@ class EventRepository(private val database: PulseDatabase) {
             event = event,
             curve = dao.curvePoints(eventId).map { EnergyPoint(it.offsetMs, it.energy) },
             pivot = dao.pivotFor(eventId),
-            plan = dao.planItems(eventId)
+            plan = dao.planItems(eventId),
+            placed = dao.placedSongs(eventId).map { Placement(it.trackId, it.atOffsetMs) }
         )
     }
 
@@ -133,6 +138,20 @@ class EventRepository(private val database: PulseDatabase) {
         if (items.any { trackDao.getById(it.trackId) == null }) return@write false
         dao.deletePlan(eventId)
         dao.insertPlanItems(items.map { it.copy(id = 0, eventId = eventId) })
+        true
+    }
+
+    /**
+     * Replaces the songs with a fixed time. The plan stays: keeping a song where it already is
+     * changes nothing, and in every other case the caller plans again or a warning is shown.
+     */
+    suspend fun savePlacedSongs(eventId: Long, songs: List<Placement>): Boolean = write {
+        if (dao.getById(eventId) == null) return@write false
+        dao.deletePlacedSongs(eventId)
+        dao.insertPlacedSongs(
+            songs.filter { trackDao.getById(it.trackId) != null }
+                .map { PlacedSong(eventId = eventId, trackId = it.trackId, atOffsetMs = it.atMs) }
+        )
         true
     }
 

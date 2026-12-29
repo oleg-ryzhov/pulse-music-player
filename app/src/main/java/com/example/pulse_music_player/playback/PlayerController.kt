@@ -41,6 +41,9 @@ data class PlayerState(
     val error: String? = null
 )
 
+/** The part of a song an event plays: [lengthMs] from [startMs] on. */
+class PlannedClip(val track: Track, val startMs: Long, val lengthMs: Long)
+
 /** The UI's handle on PlaybackService. Call every function from the main thread. */
 class PlayerController(context: Context) {
     private val appContext = context.applicationContext
@@ -149,24 +152,26 @@ class PlayerController(context: Context) {
     }
 
     /** Replaces what comes after [index], so the song playing now is not interrupted. */
-    fun replaceAfter(index: Int, items: List<Pair<Track, Long>>) {
+    fun replaceAfter(index: Int, items: List<PlannedClip>) {
         val media = clipped(items.drop(index + 1))
         withController { it.replaceMediaItems(index + 1, it.mediaItemCount, media) }
     }
 
-    private fun clipped(items: List<Pair<Track, Long>>): List<MediaItem> =
-        items.map { (track, lengthMs) ->
-            val item = track.toMediaItem()
-            if (lengthMs >= track.durationMs) item
-            else item.buildUpon()
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder().setEndPositionMs(lengthMs).build()
-                )
-                .build()
-        }
+    private fun clipped(items: List<PlannedClip>): List<MediaItem> = items.map { clip ->
+        val item = clip.track.toMediaItem()
+        val end = clip.startMs + clip.lengthMs
+        if (clip.startMs == 0L && end >= clip.track.durationMs) return@map item
+        val part = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(clip.startMs)
+        // Without an end the player goes on to the real one, which the library may have rounded.
+        if (end < clip.track.durationMs) part.setEndPositionMs(end)
+        item.buildUpon().setClippingConfiguration(part.build()).build()
+    }
 
-    /** Plays each track for the given length only, starting at [index] and [positionMs]. */
-    fun playClipped(items: List<Pair<Track, Long>>, index: Int, positionMs: Long) {
+    /**
+     * Plays only the planned part of each track, starting at [index]. Positions, also those in
+     * [snapshot], then count from the start of that part.
+     */
+    fun playClipped(items: List<PlannedClip>, index: Int, positionMs: Long) {
         val media = clipped(items)
         withController {
             it.repeatMode = Player.REPEAT_MODE_OFF

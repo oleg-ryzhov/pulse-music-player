@@ -12,13 +12,14 @@ private const val WINDOW = MIX_RATE / 20
 private const val LOUDNESS_WINDOWS = 8
 
 /** Quieter than this is not heard at a party. */
-private const val AUDIBLE_DB = -50.0
+internal const val AUDIBLE_DB = -50.0
 
 /** A song that has dropped this far below its own level is fading away. */
-private const val FADED_DB = 20.0
+internal const val FADED_DB = 20.0
 
 /** A song longer than this much fading away is ending softly on purpose; keep most of it. */
-private const val MAX_TAIL = 20L * MIX_RATE
+internal const val MAX_TAIL_MS = 20_000L
+private const val MAX_TAIL = MAX_TAIL_MS * MIX_RATE / 1000
 
 /**
  * Where a song really begins and ends, in frames, and how loud it is. From [end] on it only

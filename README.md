@@ -70,11 +70,12 @@ only: if you press "Search online" while cleaning up song names, it sends those 
 
 ### Events
 - An event has a start time, a length, a playlist and an energy curve: calm here, lively there.
-- The **Pivot** is the event's most important second. Pulse plans the songs around it.
+- The **Pivot** is the event's most important second. One song starts early, so that its big
+  moment is heard exactly then. The user chooses the song, or Pulse finds one.
+- The other songs follow the curve by their energy graphs. A song that has to be shortened is cut
+  where the music is quiet or falls. A song can also be given a fixed time.
 - The plan can be previewed. During the event Pulse can join at the right place, skip, pause and
   return to the schedule, and move the Pivot.
-- Not finished yet: today the Pivot song *starts* at the Pivot. Making its big moment land there
-  instead is planned.
 
 ### Mix test
 - Settings > Mix test joins 3 songs into one file with smooth transitions. It is the first step

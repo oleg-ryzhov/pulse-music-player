@@ -41,13 +41,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.Pivot
-import com.example.pulse_music_player.data.db.PivotStyle
 import com.example.pulse_music_player.data.db.Track
 import java.time.ZoneId
 
 /**
- * Bottom sheet to set when the Pivot happens, how long the build-up is, its style and the
- * drop song. [durationMs] is the event length as typed in the editor right now. Nothing is
+ * Bottom sheet to set when the Pivot happens and which song's big moment is heard then.
+ * [durationMs] is the event length as typed in the editor right now. Nothing is
  * stored here: [onSave] hands the new Pivot back.
  *
  * [poolTracks] is null while the playlist is loading, or when there is no playlist.
@@ -77,12 +76,9 @@ fun PivotSheet(
     var minutes by rememberSaveable { mutableStateOf((seed.atOffsetMs / 60_000L % 60).toString()) }
     var clockHour by rememberSaveable { mutableStateOf(seedClock?.first?.toString() ?: "") }
     var clockMinute by rememberSaveable { mutableStateOf(seedClock?.second?.toString() ?: "") }
-    var buildUpText by rememberSaveable { mutableStateOf((seed.buildUpMs / 60_000L).toString()) }
-    var styleName by rememberSaveable { mutableStateOf(seed.style.name) }
     var dropTrackId by rememberSaveable { mutableStateOf(seed.dropTrackId) }
     var picking by rememberSaveable { mutableStateOf(false) }
 
-    val style = PivotStyle.entries.firstOrNull { it.name == styleName } ?: PivotStyle.HARD_DROP
     val clockMode = useClock && startAt != null
 
     val at: Long? = if (clockMode && startAt != null) {
@@ -90,13 +86,12 @@ fun PivotSheet(
     } else {
         parsePivotOffset(hours, minutes)
     }
-    val buildUp = parseBuildUp(buildUpText)
-    val problem = pivotProblem(at, buildUp, durationMs)
+    val problem = pivotProblem(at, durationMs)
 
     val poolInfo = remember(poolTracks) {
-        poolTracks?.distinctBy { it.id }?.map { PoolTrackInfo(it.id, it.energy, it.durationMs) }
+        poolTracks?.distinctBy { it.id }?.map { PoolTrackInfo(it.id, it.dropOffsetMs != null) }
     }
-    val warnings = pivotWarnings(hasPlaylist, poolInfo, buildUp ?: 0L, dropTrackId).toMutableList()
+    val warnings = pivotWarnings(hasPlaylist, poolInfo, dropTrackId).toMutableList()
     if (startAt != null && at != null && startAt + at < System.currentTimeMillis()) {
         warnings += "This time has already passed."
     }
@@ -197,34 +192,12 @@ fun PivotSheet(
                 )
             }
 
-            OutlinedTextField(
-                value = buildUpText,
-                onValueChange = { text -> buildUpText = text.filter { it.isDigit() }.take(4) },
-                label = { Text("Build-up (minutes)") },
-                supportingText = { Text("Music with rising energy before the Pivot. 0 means none.") },
-                singleLine = true,
-                isError = buildUp == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text("Style", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PivotStyle.entries.forEach { option ->
-                    FilterChip(
-                        selected = option == style,
-                        onClick = { styleName = option.name },
-                        label = { Text(pivotStyleLabel(option)) }
-                    )
-                }
-            }
-
-            Text("Drop song", style = MaterialTheme.typography.titleSmall)
+            Text("Pivot song", style = MaterialTheme.typography.titleSmall)
             val dropTrack = poolTracks?.firstOrNull { it.id == dropTrackId }
             Text(
                 when {
-                    dropTrackId == null -> "Automatic: the highest-energy song not used earlier"
-                    dropTrack != null -> "${dropTrack.title} (energy ${dropTrack.energy ?: "not set"})"
+                    dropTrackId == null -> "Automatic: a song with a strong big moment that fits the mood before it"
+                    dropTrack != null -> "${dropTrack.title} (${momentText(dropTrack)})"
                     else -> "A chosen song that is not in this playlist"
                 },
                 style = MaterialTheme.typography.bodyMedium
@@ -259,16 +232,16 @@ fun PivotSheet(
                     enabled = problem == null,
                     onClick = {
                         val newAt = at
-                        val newBuildUp = buildUp
-                        if (newAt != null && newBuildUp != null) {
-                            // The offset belongs to one track, so a new drop song starts without it.
+                        if (newAt != null) {
+                            // The offset belongs to one track, so a new song starts without it.
                             val keepOffset = dropTrackId == seed.dropTrackId
                             onSave(
                                 Pivot(
                                     eventId = eventId,
                                     atOffsetMs = newAt,
-                                    buildUpMs = newBuildUp,
-                                    style = style,
+                                    // Not used any more, but it must fit before the Pivot.
+                                    buildUpMs = minOf(seed.buildUpMs, newAt),
+                                    style = seed.style,
                                     dropTrackId = dropTrackId,
                                     dropOffsetMs = if (keepOffset) seed.dropOffsetMs else null
                                 )
@@ -283,13 +256,13 @@ fun PivotSheet(
     if (picking && poolTracks != null) {
         val sorted = remember(poolTracks) {
             poolTracks.distinctBy { it.id }.sortedWith(
-                compareByDescending<Track> { it.energy ?: UNKNOWN_ENERGY }
+                compareByDescending<Track> { it.dropOffsetMs != null }
                     .thenBy { it.title.lowercase() }
             )
         }
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text("Choose the drop song") },
+            title = { Text("Choose the Pivot song") },
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(count = sorted.size, key = { sorted[it].id }) { index ->
@@ -306,7 +279,7 @@ fun PivotSheet(
                             supportingContent = {
                                 Text(
                                     "${track.artist ?: "Unknown artist"} · " +
-                                        "energy ${track.energy ?: "not set"}",
+                                        momentText(track),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -320,3 +293,6 @@ fun PivotSheet(
         )
     }
 }
+
+private fun momentText(track: Track): String =
+    track.dropOffsetMs?.let { "big moment at ${formatOffset(it)}" } ?: "no big moment"

@@ -51,17 +51,30 @@ fun correct(
 /** A Pivot cannot be moved to, or away from, a moment closer than this. */
 const val PIVOT_LEAD_MS = 10_000L
 
-/** The Pivot is still ahead and its new time is far enough off to plan for. */
-fun canMovePivot(timeMs: Long, oldAtMs: Long, newAtMs: Long, durationMs: Long): Boolean =
-    oldAtMs - timeMs > PIVOT_LEAD_MS && newAtMs - timeMs > PIVOT_LEAD_MS && newAtMs < durationMs
+/** When the song that plays at the Pivot starts. It starts early, so its moment is on time. */
+fun pivotSongStart(plan: List<PlannedTrack>, atMs: Long): Long {
+    val index = pivotIndex(plan.map { it.startOffsetMs }, plan.map { it.durationMs }, atMs)
+    return if (index < 0) atMs else plan[index].startOffsetMs
+}
+
+/**
+ * The Pivot song has not begun, and at its new time it begins far enough ahead to plan for.
+ * It comes with its whole beginning, so that moves with the Pivot.
+ */
+fun canMovePivot(
+    plan: List<PlannedTrack>, timeMs: Long, oldAtMs: Long, newAtMs: Long, durationMs: Long
+): Boolean {
+    val lead = oldAtMs - pivotSongStart(plan, oldAtMs)
+    return minOf(oldAtMs, newAtMs) - lead - timeMs > PIVOT_LEAD_MS && newAtMs < durationMs
+}
 
 /**
  * What stays when the Pivot moves: everything heard and the song playing now, which is cut
- * short only if it would run past the new Pivot.
+ * short only if it would run past [newStartMs], where the Pivot song now begins.
  */
-fun keptForMove(plan: List<PlannedTrack>, timeMs: Long, newAtMs: Long): List<PlannedTrack> {
+fun keptForMove(plan: List<PlannedTrack>, timeMs: Long, newStartMs: Long): List<PlannedTrack> {
     val kept = plan.take(plan.indexOfLast { it.startOffsetMs <= timeMs } + 1)
     val current = kept.lastOrNull() ?: return kept
-    val length = minOf(current.durationMs, newAtMs - current.startOffsetMs)
+    val length = minOf(current.durationMs, newStartMs - current.startOffsetMs)
     return kept.dropLast(1) + current.copy(durationMs = length)
 }

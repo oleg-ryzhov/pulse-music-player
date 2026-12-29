@@ -7,7 +7,18 @@ The version number is shown in Android under Settings > Apps > Pulse.
 
 VERSION 1.6  (December 29, 2026, in progress)
 ---------------------------------------------
+Main change: at the Pivot, for example midnight, you hear a song's big moment.
+
 New
+- The Pivot song now starts early, so that its big moment comes exactly at the
+  Pivot. Choose the song yourself, or let Pulse find one with a strong moment.
+- An event's songs are chosen by their energy graphs, not only by one number, and
+  overlap for a few seconds. When a song has to be shortened, it is cut where the
+  music is quiet or falls.
+- You can give a song a fixed time in an event: open the plan, tap the three dots
+  next to a song, then "Keep at this time" or "Put another song here".
+- The plan warns you when something does not fit, for example when the Pivot song
+  has no big moment yet.
 - Pulse suggests up to three big moments for a song instead of one, best first.
   Tap one in the song's details to use it.
 - You can now manage your folders (Android 11 or newer). Make a new folder,
@@ -25,6 +36,9 @@ Better
 - A strong hit inside a part that is already loud also counts as a big moment,
   not only a rise after a quiet part. Moments you chose yourself stay as they are.
 - The Mix test shows a progress bar while it checks the songs.
+- The Pivot settings are simpler. "Build-up" and "Style" are gone, because the
+  curve you draw now decides how the music gets there.
+- Plans made with an older version should be made again: tap Regenerate.
 
 
 VERSION 1.5  (December 28, 2026, in progress)

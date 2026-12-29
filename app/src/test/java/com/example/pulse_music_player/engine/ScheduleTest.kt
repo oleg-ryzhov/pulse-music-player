@@ -1,6 +1,5 @@
 package com.example.pulse_music_player.engine
 
-import com.example.pulse_music_player.data.repo.EnergyPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,21 +34,21 @@ class ScheduleTest {
         )
         assertEquals(plan.take(2), keptForMove(plan, 250_000, 500_000))
         assertEquals(100_000L, keptForMove(plan, 250_000, 300_000).last().durationMs)
-        assertEquals(true, canMovePivot(250_000, 400_000, 340_000, 900_000))
-        assertEquals(false, canMovePivot(250_000, 400_000, 255_000, 900_000))
-        assertEquals(false, canMovePivot(395_000, 400_000, 460_000, 900_000))
-        assertEquals(false, canMovePivot(250_000, 400_000, 900_000, 900_000))
     }
 
     @Test
-    fun theDropStillComesWhenPlanningStartsOnThePivot() {
-        val pool = (1L..10L).map { Candidate(it, null, (it * 10).toInt(), 200_000) }
-        val curve = listOf(EnergyPoint(0, 40), EnergyPoint(900_000, 80))
-        val plan = planPivotEvent(
-            pool, curve, 900_000, 300_000, 60_000, 90, 10L, 1,
-            fromMs = 300_000, alreadyUsed = setOf(1L), dropPending = true
-        ).tracks
-        assertEquals(10L, plan.first().trackId)
-        assertEquals(300_000L, plan.first().startOffsetMs)
+    fun thePivotMovesOnlyWhileItsSongHasNotBegun() {
+        // The third song has its moment 50 seconds in, at 450 seconds.
+        val plan = listOf(
+            PlannedTrack(1, 0, 200_000, 50),
+            PlannedTrack(2, 200_000, 200_000, 60),
+            PlannedTrack(3, 400_000, 200_000, 100)
+        )
+        fun can(time: Long, to: Long) = canMovePivot(plan, time, 450_000, to, 900_000)
+        assertEquals(true, can(250_000, 390_000))
+        assertEquals(false, can(250_000, 305_000))
+        assertEquals(false, can(395_000, 510_000))
+        assertEquals(false, can(420_000, 510_000))
+        assertEquals(false, can(250_000, 900_000))
     }
 }

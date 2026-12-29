@@ -6,6 +6,8 @@ import com.example.pulse_music_player.engine.PlannedTrack
 import com.example.pulse_music_player.engine.canMovePivot
 import com.example.pulse_music_player.engine.correct
 import com.example.pulse_music_player.engine.keptForMove
+import com.example.pulse_music_player.engine.pivotIndex
+import com.example.pulse_music_player.engine.pivotSongStart
 import com.example.pulse_music_player.engine.spotAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +21,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val FADE_MS = 3_000L
+private const val FADE_IN_MS = 1_500L
+
+/** A song that starts this far in begins in the middle of the music, not after a silence. */
+private const val STARTS_INSIDE_MS = 5_000L
 
 /** A running event. Plan times count from [anchorMs], a wall-clock time. */
 data class LiveEvent(
@@ -29,7 +35,16 @@ data class LiveEvent(
     val tracks: Map<Long, Track>,
     val plan: List<PlannedTrack>,
     val paused: Boolean = false
-)
+) {
+    /** The song whose big moment is planned for the Pivot. */
+    val pivotTrackId: Long?
+        get() = pivotAtMs?.let { at ->
+            plan.getOrNull(pivotIndex(plan.map { it.startOffsetMs }, plan.map { it.durationMs }, at))
+        }?.trackId
+
+    /** The parts of songs the player has to play. */
+    fun clips() = plan.map { PlannedClip(tracks.getValue(it.trackId), it.songStartMs, it.durationMs) }
+}
 
 /** What the planner needs to plan the rest of a running event. */
 data class Replan(
@@ -37,7 +52,8 @@ data class Replan(
     val heard: Set<Long>,
     val lastTrackId: Long?,
     val pivotAtMs: Long?,
-    val dropPending: Boolean = false
+    /** The song at the Pivot so far. It stays, unless the person has just skipped it. */
+    val pivotTrackId: Long?
 )
 
 /**
@@ -51,10 +67,13 @@ class EventConductor(private val player: PlayerController) {
     val state: StateFlow<LiveEvent?> = _state.asStateFlow()
 
     private var job: Job? = null
-    private var replan: (Replan) -> List<PlannedTrack> = { emptyList() }
+    private var replan: suspend (Replan) -> List<PlannedTrack> = { emptyList() }
+
+    /** Planning takes a moment, and two new plans at the same time would mix. */
+    private var planning = false
     private var settleUntil = 0L
 
-    fun start(event: LiveEvent, planRest: (Replan) -> List<PlannedTrack>) {
+    fun start(event: LiveEvent, planRest: suspend (Replan) -> List<PlannedTrack>) {
         stop()
         replan = planRest
         if (!load(event)) return
@@ -68,27 +87,40 @@ class EventConductor(private val player: PlayerController) {
      * time holds for this run only; the saved event is not changed.
      */
     fun movePivot(deltaMs: Long) {
+        if (planning) return
+        scope.launch {
+            planning = true
+            try {
+                moveNow(deltaMs)
+            } finally {
+                planning = false
+            }
+        }
+    }
+
+    private suspend fun moveNow(deltaMs: Long) {
         val event = _state.value ?: return
         val old = event.pivotAtMs ?: return
         val time = System.currentTimeMillis() - event.anchorMs
         val at = old + deltaMs
-        if (event.paused || !canMovePivot(time, old, at, event.durationMs)) return
-        val kept = keptForMove(event.plan, time, at)
+        if (event.paused || !canMovePivot(event.plan, time, old, at, event.durationMs)) return
+        // The Pivot song starts early, and that part of it moves too.
+        val lead = old - pivotSongStart(event.plan, old)
+        val kept = keptForMove(event.plan, time, at - lead)
         val last = kept.lastOrNull() ?: return
         val rest = replan(
             Replan(
                 last.startOffsetMs + last.durationMs, kept.mapTo(HashSet()) { it.trackId },
-                last.trackId, at, dropPending = true
+                last.trackId, at, event.pivotTrackId
             )
         )
-        if (rest.isEmpty()) return
+        // Something happened meanwhile, for example Stop or Pause.
+        if (rest.isEmpty() || _state.value !== event) return
         val moved = event.copy(plan = kept + rest, pivotAtMs = at)
         if (moved.plan.any { it.trackId !in moved.tracks }) return
         val index = kept.lastIndex
         if (last == event.plan[index] && player.snapshot()?.index == index) {
-            player.replaceAfter(
-                index, moved.plan.map { moved.tracks.getValue(it.trackId) to it.durationMs }
-            )
+            player.replaceAfter(index, moved.clips())
             _state.value = moved
         } else if (!load(moved)) {
             return
@@ -112,11 +144,7 @@ class EventConductor(private val player: PlayerController) {
             time.coerceAtLeast(0)
         ) ?: return false
         if (event.plan.any { it.trackId !in event.tracks }) return false
-        player.playClipped(
-            event.plan.map { event.tracks.getValue(it.trackId) to it.durationMs },
-            spot.index,
-            spot.positionMs
-        )
+        player.playClipped(event.clips(), spot.index, spot.positionMs)
         player.eventRunning = true
         _state.value = event
         return true
@@ -139,7 +167,7 @@ class EventConductor(private val player: PlayerController) {
                 return
             }
             val snapshot = player.snapshot() ?: continue
-            if (now < settleUntil) continue
+            if (now < settleUntil || planning) continue
             val queued = event.plan.map { event.tracks.getValue(it.trackId).mediaStoreId.toString() }
             // Something else was queued, so the person has left the event.
             if (snapshot.ids != queued) {
@@ -152,9 +180,15 @@ class EventConductor(private val player: PlayerController) {
             val item = event.plan[spot.index]
             val track = event.tracks.getValue(item.trackId)
             val left = item.durationMs - spot.positionMs
-            // A shortened track fades out instead of stopping dead.
-            val fading = item.durationMs < track.durationMs && left < FADE_MS
-            val wanted = if (fading) left / FADE_MS.toFloat() else 1f
+            // A shortened track fades out instead of stopping dead, and one that starts in the
+            // middle fades in.
+            val wanted = when {
+                left < FADE_MS && item.songStartMs + item.durationMs < track.durationMs ->
+                    left / FADE_MS.toFloat()
+                spot.positionMs < FADE_IN_MS && item.songStartMs > STARTS_INSIDE_MS ->
+                    spot.positionMs / FADE_IN_MS.toFloat()
+                else -> 1f
+            }
             if (wanted != volume) {
                 player.setVolume(wanted)
                 volume = wanted
@@ -177,18 +211,23 @@ class EventConductor(private val player: PlayerController) {
                             it.copy(durationMs = time - it.startOffsetMs)
                         } else it
                     }
-                    val rest = replan(
-                        Replan(
-                            time, heard.mapTo(HashSet()) { it.trackId }, item.trackId,
-                            event.pivotAtMs
+                    planning = true
+                    val rest = try {
+                        replan(
+                            Replan(
+                                time, heard.mapTo(HashSet()) { it.trackId }, item.trackId,
+                                event.pivotAtMs, event.pivotTrackId
+                            )
                         )
-                    )
+                    } finally {
+                        planning = false
+                    }
                     if (rest.isEmpty() || !load(event.copy(plan = heard + rest))) {
                         player.pause()
                         stop()
                         return
                     }
-                    settleUntil = now + 2_000
+                    settleUntil = System.currentTimeMillis() + 2_000
                 }
             }
         }

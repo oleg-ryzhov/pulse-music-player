@@ -118,7 +118,7 @@ fun EventEditor(
     val eventId = event?.id ?: 0L
     val pivot = if (!pivotState.isNullOrEmpty()) decodePivot(pivotState, eventId) else null
     val pivotProblemText =
-        if (pivot != null && duration != null) pivotProblem(pivot.atOffsetMs, pivot.buildUpMs, duration) else null
+        if (pivot != null && duration != null) pivotProblem(pivot.atOffsetMs, duration) else null
     // Until the curve and Pivot are loaded, Save would skip them, so it waits (unless loading failed).
     val loadSettled = event == null || (curveText != null && pivotText != null) || loadFailed
     val showingCurveEditor =

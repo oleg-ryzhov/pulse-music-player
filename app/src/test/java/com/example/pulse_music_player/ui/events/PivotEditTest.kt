@@ -20,23 +20,20 @@ class PivotEditTest {
     private fun at(zone: ZoneId, y: Int, mo: Int, d: Int, h: Int, mi: Int): Long =
         LocalDateTime.of(y, mo, d, h, mi).atZone(zone).toInstant().toEpochMilli()
 
-    private fun track(id: Long, energy: Int?, minutes: Long = 4) =
-        PoolTrackInfo(id, energy, minutes * minute)
-
     // ---- default and parsing
 
     @Test
-    fun defaultPivotIsThreeQuartersInWithTheUsualBuildUp() {
+    fun defaultPivotIsThreeQuartersIn() {
         val pivot = defaultPivot(7, twoHours)
         assertEquals(7L, pivot.eventId)
         assertEquals(90 * minute, pivot.atOffsetMs)
-        assertEquals(8 * minute, pivot.buildUpMs)
+        assertEquals(0L, pivot.buildUpMs)
         assertEquals(PivotStyle.HARD_DROP, pivot.style)
         assertNull(pivot.dropTrackId)
     }
 
     @Test
-    fun defaultPivotIsAlwaysValidAndBuildUpFits() {
+    fun defaultPivotIsAlwaysValid() {
         for (minutes in listOf(1L, 2L, 5L, 10L, 11L, 45L, 60L, 600L, 1440L)) {
             val duration = minutes * minute
             val pivot = defaultPivot(1, duration)
@@ -63,17 +60,6 @@ class PivotEditTest {
         assertNull(parseClock("", "30"))
         assertNull(parseClock("24", "0"))
         assertNull(parseClock("12", "60"))
-    }
-
-    @Test
-    fun buildUpIsWholeMinutes() {
-        assertEquals(8 * minute, parseBuildUp("8"))
-        assertEquals(0L, parseBuildUp("0"))
-        assertEquals(1440 * minute, parseBuildUp("1440"))
-        assertNull(parseBuildUp(""))
-        assertNull(parseBuildUp("1441"))
-        assertNull(parseBuildUp("-1"))
-        assertNull(parseBuildUp("8.5"))
     }
 
     // ---- clock time
@@ -113,91 +99,53 @@ class PivotEditTest {
 
     @Test
     fun problemsAreNamedInWords() {
-        assertEquals("Enter a valid time.", pivotProblem(null, 8 * minute, twoHours))
-        assertTrue(pivotProblem(twoHours, 0, twoHours)!!.contains("inside the event"))
-        assertTrue(pivotProblem(-1, 0, twoHours)!!.contains("inside the event"))
-        assertTrue(pivotProblem(hour, null, twoHours)!!.contains("build-up"))
-        val tooLong = pivotProblem(5 * minute, 8 * minute, twoHours)!!
-        assertTrue(tooLong.contains("8 min") && tooLong.contains("5 min"))
-        assertNull(pivotProblem(8 * minute, 8 * minute, twoHours))
-        assertNull(pivotProblem(0, 0, twoHours))
+        assertEquals("Enter a valid time.", pivotProblem(null, twoHours))
+        assertTrue(pivotProblem(twoHours, twoHours)!!.contains("inside the event"))
+        assertTrue(pivotProblem(-1, twoHours)!!.contains("inside the event"))
+        assertNull(pivotProblem(8 * minute, twoHours))
+        assertNull(pivotProblem(0, twoHours))
     }
 
     @Test
     fun problemCheckAgreesWithTheRepositoryRule() {
         val duration = 90 * minute
         for (at in listOf(-minute, 0L, minute, 8 * minute, 89 * minute, 90 * minute, 91 * minute)) {
-            for (buildUp in listOf(0L, minute, 8 * minute, 89 * minute, 90 * minute)) {
-                assertEquals(
-                    "at $at build-up $buildUp",
-                    isValidPivot(at, buildUp, duration),
-                    pivotProblem(at, buildUp, duration) == null
-                )
-            }
+            assertEquals("at $at", isValidPivot(at, 0, duration), pivotProblem(at, duration) == null)
         }
+    }
+
+    @Test
+    fun aDraggedPivotCanAlwaysBeSaved() {
+        val old = Pivot(1, 90 * minute, 8 * minute)
+        for (to in listOf(-minute, 0L, 3 * minute, 60 * minute, 200 * minute)) {
+            val moved = movePivot(old, to, twoHours)
+            assertTrue("to $to", isValidPivot(moved.atOffsetMs, moved.buildUpMs, twoHours))
+        }
+        assertEquals(60 * minute, movePivot(old, 60 * minute, twoHours).atOffsetMs)
+        assertEquals(59 * minute, movePivot(old, 2 * hour, hour).atOffsetMs)
     }
 
     // ---- warnings
 
     @Test
     fun noPlaylistAndEmptyPlaylistAreWarnings() {
-        assertEquals(1, pivotWarnings(false, null, 8 * minute, null).size)
-        assertEquals(listOf("The playlist is empty."), pivotWarnings(true, emptyList(), 8 * minute, null))
-        assertTrue(pivotWarnings(true, null, 8 * minute, null).isEmpty())
+        assertEquals(1, pivotWarnings(false, null, null).size)
+        assertEquals(listOf("The playlist is empty."), pivotWarnings(true, emptyList(), null))
+        assertTrue(pivotWarnings(true, null, null).isEmpty())
     }
 
     @Test
-    fun aPoolWithEnoughHighEnergyTracksHasNoWarning() {
-        // 8 minutes of 4-minute tracks: 2 for the build-up and 1 for the drop.
-        val pool = listOf(track(1, 90), track(2, 85), track(3, 80), track(4, 30))
-        assertTrue(pivotWarnings(true, pool, 8 * minute, null).isEmpty())
-    }
-
-    @Test
-    fun tooFewHighEnergyTracksAreCountedAndExplained() {
-        val pool = listOf(track(1, 90), track(2, 85), track(3, 70), track(4, null))
-        val warnings = pivotWarnings(true, pool, 8 * minute, null)
-        assertEquals(1, warnings.size)
+    fun aPivotNeedsASongWithABigMoment() {
+        val with = PoolTrackInfo(1, true)
+        val without = PoolTrackInfo(2, false)
+        assertTrue(pivotWarnings(true, listOf(with, without), null).isEmpty())
+        assertTrue(pivotWarnings(true, listOf(with, without), 1).isEmpty())
+        assertTrue(pivotWarnings(true, listOf(without), null)[0].startsWith("No song in this playlist"))
+        assertTrue(pivotWarnings(true, listOf(with, without), 2)[0].contains("no big moment"))
         assertEquals(
-            "Only 2 songs have energy 80 or more; a 8 min build-up needs about 3.",
-            warnings[0]
+            listOf("The chosen song is not in this playlist."),
+            pivotWarnings(true, listOf(with, without), 99)
         )
-        assertEquals(
-            "Only 1 song has energy 80 or more; a 8 min build-up needs about 3.",
-            pivotWarnings(true, listOf(track(1, 90), track(2, 10)), 8 * minute, null)[0]
-        )
-    }
-
-    @Test
-    fun aChosenDropTrackIsNotCountedForTheBuildUp() {
-        val pool = listOf(track(1, 95), track(2, 85), track(3, 80))
-        // Drop is track 1, so 2 are left for 2 build-up tracks.
-        assertTrue(pivotWarnings(true, pool, 8 * minute, 1).isEmpty())
-        // A 12 minute build-up needs 3 tracks, but only 2 are left.
-        assertEquals(1, pivotWarnings(true, pool, 12 * minute, 1).size)
-    }
-
-    @Test
-    fun noBuildUpNeedsNoHighEnergyTracks() {
-        assertTrue(pivotWarnings(true, listOf(track(1, 10)), 0, null).isEmpty())
-    }
-
-    @Test
-    fun aBadDropTrackIsWarnedAbout() {
-        val pool = listOf(track(1, 95), track(2, 40), track(3, null), track(4, 90))
-        assertEquals(
-            listOf("The chosen drop song is not in this playlist."),
-            pivotWarnings(true, pool, 0, 99)
-        )
-        assertTrue(pivotWarnings(true, pool, 0, 2)[0].startsWith("The drop song has energy 40."))
-        assertTrue(pivotWarnings(true, pool, 0, 3)[0].contains("no energy set (counts as 50)"))
-        assertTrue(pivotWarnings(true, pool, 0, 4).isEmpty())
-    }
-
-    @Test
-    fun zeroLengthTracksDoNotBreakTheWarnings() {
-        val pool = listOf(PoolTrackInfo(1, 90, 0))
-        assertTrue(pivotWarnings(true, pool, 8 * minute, null).isEmpty())
     }
 
     // ---- summary and storage
@@ -206,19 +154,13 @@ class PivotEditTest {
     fun summaryNamesEverythingOnOneLine() {
         val pivot = Pivot(1, 90 * minute, 8 * minute, PivotStyle.SMOOTH_RISE, 5, null)
         assertEquals(
-            "00:30 (1:30:00 after the start) · build-up 8 min · Smooth rise · drop song: Roar",
-            pivotSummary(pivot, "00:30", "Roar")
+            "00:30 (1:30:00 after the start) · Pivot song: Roar", pivotSummary(pivot, "00:30", "Roar")
         )
         assertEquals(
-            "1:30:00 after the start · no build-up · Hard drop · drop song chosen automatically",
+            "1:30:00 after the start · Pivot song chosen automatically",
             pivotSummary(Pivot(1, 90 * minute, 0), null, null)
         )
-        assertTrue(pivotSummary(pivot, null, null).endsWith("drop song: chosen song"))
-    }
-
-    @Test
-    fun everyStyleHasALabel() {
-        assertEquals(setOf("Hard drop", "Smooth rise", "Countdown"), PivotStyle.entries.map { pivotStyleLabel(it) }.toSet())
+        assertTrue(pivotSummary(pivot, null, null).endsWith("Pivot song: chosen song"))
     }
 
     @Test

@@ -1,8 +1,6 @@
 package com.example.pulse_music_player.ui.events
 
-import com.example.pulse_music_player.engine.curveWithPivot
 import com.example.pulse_music_player.data.db.Pivot
-import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,26 +78,8 @@ internal fun DrawScope.drawCurve(
 
         if (pivot != null) {
             val at = xForOffset(pivot.atOffsetMs, durationMs, width)
-            val from = xForOffset(pivot.atOffsetMs - pivot.buildUpMs, durationMs, width)
-            drawRect(
-                color = colors.selected.copy(alpha = 0.2f),
-                topLeft = Offset(from, 0f),
-                size = Size(at - from, height)
-            )
             drawLine(colors.selected, Offset(at, 0f), Offset(at, height), 3.dp.toPx())
             drawCircle(colors.selected, radius = 8.dp.toPx(), center = Offset(at, 0f))
-
-            // The rise the music follows into the Pivot, on top of the drawn curve.
-            val shaped = curveWithPivot(points, pivot.atOffsetMs, pivot.buildUpMs, peakFor(pivot.style))
-                .filter { it.offsetMs in pivot.atOffsetMs - pivot.buildUpMs..pivot.atOffsetMs }
-            shaped.zipWithNext().forEach { (a, b) ->
-                drawLine(
-                    colors.selected,
-                    Offset(xForOffset(a.offsetMs, durationMs, width), yForEnergy(a.energy, height)),
-                    Offset(xForOffset(b.offsetMs, durationMs, width), yForEnergy(b.energy, height)),
-                    3.dp.toPx()
-                )
-            }
         }
 
         val fill = Path()

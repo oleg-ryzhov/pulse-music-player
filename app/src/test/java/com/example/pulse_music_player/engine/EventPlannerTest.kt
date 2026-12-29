@@ -13,9 +13,12 @@ class EventPlannerTest {
     private fun track(id: Long, energy: Int?, artist: String? = null, durationMs: Long = 3 * minute) =
         Candidate(id, artist, energy, durationMs)
 
+    private fun plan(pool: List<Candidate>, curve: List<EnergyPoint>, durationMs: Long, seed: Int) =
+        planEvent(PlanRequest(pool, curve, durationMs, seed))
+
     @Test
     fun emptyPoolWarns() {
-        val plan = planEvent(emptyList(), flat, 10 * minute, seed = 1)
+        val plan = plan(emptyList(), flat, 10 * minute, 1)
         assertTrue(plan.tracks.isEmpty())
         assertEquals(listOf(PlanWarning.NoTracks), plan.warnings)
     }
@@ -23,7 +26,7 @@ class EventPlannerTest {
     @Test
     fun fillsTheEventAndCutsTheLastTrack() {
         val pool = (1L..10L).map { track(it, 50) }
-        val plan = planEvent(pool, flat, 10 * minute, seed = 1)
+        val plan = plan(pool, flat, 10 * minute, 1)
 
         assertEquals(listOf(0L, 3 * minute, 6 * minute, 9 * minute), plan.tracks.map { it.startOffsetMs })
         assertEquals(minute, plan.tracks.last().durationMs)
@@ -33,7 +36,7 @@ class EventPlannerTest {
     @Test
     fun doesNotAddATrackForTheLastFewSeconds() {
         val pool = (1L..5L).map { track(it, 50) }
-        val plan = planEvent(pool, flat, 6 * minute + PLAN_TOLERANCE_MS, seed = 1)
+        val plan = plan(pool, flat, 6 * minute + PLAN_TOLERANCE_MS, 1)
 
         assertEquals(2, plan.tracks.size)
         assertTrue(plan.warnings.isEmpty())
@@ -43,7 +46,7 @@ class EventPlannerTest {
     fun followsARisingCurve() {
         val pool = listOf(track(1, 90), track(2, 30), track(3, 60))
         val curve = listOf(EnergyPoint(0, 30), EnergyPoint(6 * minute, 90))
-        val plan = planEvent(pool, curve, 9 * minute, seed = 1)
+        val plan = plan(pool, curve, 9 * minute, 1)
 
         assertEquals(listOf(2L, 3L, 1L), plan.tracks.map { it.trackId })
     }
@@ -51,7 +54,7 @@ class EventPlannerTest {
     @Test
     fun smallPoolWarnsAndNeverRepeatsATrack() {
         val pool = listOf(track(1, 50), track(2, 50), track(2, 50))
-        val plan = planEvent(pool, flat, 30 * minute, seed = 1)
+        val plan = plan(pool, flat, 30 * minute, 1)
 
         assertEquals(setOf(1L, 2L), plan.tracks.map { it.trackId }.toSet())
         assertEquals(2, plan.tracks.size)
@@ -61,7 +64,7 @@ class EventPlannerTest {
     @Test
     fun keepsArtistsApart() {
         val pool = listOf(track(1, 50, "A"), track(2, 50, "A"), track(3, 90, "B"), track(4, 10, "C"))
-        val plan = planEvent(pool, flat, 9 * minute, seed = 1)
+        val plan = plan(pool, flat, 9 * minute, 1)
         val artists = plan.tracks.map { planned -> pool.first { it.trackId == planned.trackId }.artist }
 
         assertTrue(artists.zipWithNext().none { (a, b) -> a == b })
@@ -71,7 +74,7 @@ class EventPlannerTest {
     @Test
     fun countsArtistRepeatsWhenThereIsNoChoice() {
         val pool = (1L..3L).map { track(it, 50, "A") }
-        val plan = planEvent(pool, flat, 9 * minute, seed = 1)
+        val plan = plan(pool, flat, 9 * minute, 1)
 
         assertEquals(listOf(PlanWarning.ArtistRepeats(2)), plan.warnings)
     }
@@ -79,10 +82,10 @@ class EventPlannerTest {
     @Test
     fun sameSeedGivesTheSamePlanAndOtherSeedsDiffer() {
         val pool = (1L..20L).map { track(it, 50) }
-        val first = planEvent(pool, flat, 30 * minute, seed = 7)
+        val first = plan(pool, flat, 30 * minute, 7)
 
-        assertEquals(first, planEvent(pool.reversed(), flat, 30 * minute, seed = 7))
-        assertTrue((8..12).any { planEvent(pool, flat, 30 * minute, seed = it) != first })
+        assertEquals(first, plan(pool.reversed(), flat, 30 * minute, 7))
+        assertTrue((8..12).any { plan(pool, flat, 30 * minute, it) != first })
     }
 
     @Test
@@ -98,7 +101,7 @@ class EventPlannerTest {
                 )
             }
             val duration = random.nextLong(minute, 120 * minute)
-            val plan = planEvent(pool, flat, duration, seed = round)
+            val plan = plan(pool, flat, duration, round)
 
             var time = 0L
             for (planned in plan.tracks) {

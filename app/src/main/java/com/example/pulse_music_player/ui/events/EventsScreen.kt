@@ -64,7 +64,6 @@ fun EventsScreen(
         PlanPreview(
             event = previewing,
             repository = repository,
-            playlistRepository = playlistRepository,
             onClose = { previewId = null },
             modifier = modifier
         )

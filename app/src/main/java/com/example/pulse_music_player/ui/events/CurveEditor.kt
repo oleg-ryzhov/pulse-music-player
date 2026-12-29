@@ -83,8 +83,8 @@ fun CurveEditor(
         Text("Energy curve", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Up means more energetic music. Tap the graph to add a point, tap a point to select it, " +
-                "drag it to move it. Drag the Pivot line to move the big moment; the shaded " +
-                "part is its build-up.",
+                "drag it to move it. The music follows this line. Drag the Pivot line to move " +
+                "the big moment.",
             style = MaterialTheme.typography.bodyMedium
         )
 
@@ -163,7 +163,7 @@ fun CurveEditor(
                                     change.position.x - pad, durationMs, size.width - 2 * pad
                                 )
                                 pivotText = encodePivot(
-                                    movePivot(it, offset, durationMs, it.buildUpMs)
+                                    movePivot(it, offset, durationMs)
                                 )
                             }
                             if (index != null) {
@@ -193,8 +193,7 @@ fun CurveEditor(
             OutlinedButton(onClick = { editingPivot = true }) { Text("Add Pivot") }
         } else {
             Text(
-                "Pivot at ${formatOffset(pivot.atOffsetMs)} · " +
-                    "build-up ${formatOffset(pivot.buildUpMs)}",
+                "Pivot at ${formatOffset(pivot.atOffsetMs)}",
                 style = MaterialTheme.typography.titleSmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -272,7 +271,7 @@ fun CurveEditor(
             Button(
                 onClick = { onDone(points, pivot) },
                 enabled = pivot == null ||
-                    pivotProblem(pivot.atOffsetMs, pivot.buildUpMs, durationMs) == null
+                    pivotProblem(pivot.atOffsetMs, durationMs) == null
             ) { Text("Done") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }

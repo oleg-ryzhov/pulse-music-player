@@ -62,7 +62,7 @@ fun LivePanel(live: LiveEvent, conductor: EventConductor, player: PlayerControll
                     TextButton(
                         onClick = { conductor.movePivot(delta) },
                         enabled = !live.paused &&
-                            canMovePivot(time, at, at + delta, live.durationMs),
+                            canMovePivot(live.plan, time, at, at + delta, live.durationMs),
                         modifier = Modifier.weight(1f)
                     ) { Text(if (minutes > 0) "+$minutes min" else "−${-minutes} min") }
                 }
