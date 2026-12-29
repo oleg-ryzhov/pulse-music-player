@@ -1,6 +1,8 @@
 package com.example.pulse_music_player.ui.library
 
+import com.example.pulse_music_player.engine.files.Place
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +91,39 @@ class FolderTreeTest {
             listOf("5", "99999999999999999999999", "Track", "track 2", "Track 002b", "Track 10"),
             names.sortedWith(NaturalOrder)
         )
+    }
+
+    @Test
+    fun showsEmptyFoldersMadeInPulse() {
+        val empty = listOf("Internal storage/Music/New/Inner", "Internal storage/Music/Rock")
+        val music = folderContent(files, "Internal storage/Music", empty)
+        assertEquals(listOf("New", "Rock", "Rocky"), music.folders.map { it.name })
+        assertEquals(listOf(0, 3, 1), music.folders.map { it.songs.size })
+        assertEquals(
+            listOf("Inner"),
+            folderContent(files, "Internal storage/Music/New", empty).folders.map { it.name }
+        )
+        assertEquals(
+            "Internal storage/Music/New",
+            existingFolder(files, "Internal storage/Music/New", empty)
+        )
+        assertEquals("", topFolder(files, listOf("SD card/Music/New")))
+    }
+
+    @Test
+    fun translatesShownPathsBothWays() {
+        val places = listOf<Pair<String?, String?>>(
+            "external_primary" to "Music/Rock/", "1a2b-3c4d" to "Music/New/"
+        )
+        val storages = storageNames(places, folderPaths(places))
+        assertEquals(Place("external_primary", "Music/Rock/"), placeOf("Internal storage/Music/Rock", storages))
+        assertEquals(Place("1a2b-3c4d", "Music/"), placeOf("SD card/Music", storages))
+        assertEquals(Place("1a2b-3c4d", ""), placeOf("SD card", storages))
+        assertNull(placeOf("", storages))
+        assertEquals("SD card/Music/New", shownPath(Place("1a2b-3c4d", "Music/New/"), storages))
+        // The built-in storage is known even while nothing is on it.
+        assertEquals(Place("external_primary", "Music/"), placeOf("Internal storage/Music", emptyMap()))
+        assertEquals("Internal storage", shownPath(Place("external_primary", ""), emptyMap()))
+        assertNull(shownPath(Place("1a2b-3c4d", ""), emptyMap()))
     }
 }

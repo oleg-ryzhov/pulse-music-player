@@ -4,6 +4,9 @@ import com.example.pulse_music_player.playback.EventConductor
 import android.content.Context
 import com.example.pulse_music_player.data.backup.BackupRepository
 import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.data.files.FileChanges
+import com.example.pulse_music_player.data.files.FolderStore
+import com.example.pulse_music_player.data.files.SongMover
 import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.mix.MixState
 import com.example.pulse_music_player.data.mix.TestMixer
@@ -66,6 +69,15 @@ class AppContainer(context: Context) {
             RenameLog(appContext.filesDir.resolve("old-names.json")), errorLog::record
         )
     }
+
+    val songMover: SongMover by lazy {
+        SongMover(
+            appContext, database, libraryRepository,
+            FolderStore(appContext.filesDir.resolve("folders.json")), errorLog::record
+        )
+    }
+
+    val fileChanges: FileChanges by lazy { FileChanges(songMover, errorLog::record) }
 
     val nameReview: NameReview by lazy {
         NameReview(songRenamer, libraryRepository, trackDao, MusicBrainz(appVersion), errorLog::record)

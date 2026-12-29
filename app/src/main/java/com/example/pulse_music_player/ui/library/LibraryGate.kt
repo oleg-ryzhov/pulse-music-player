@@ -77,6 +77,7 @@ fun LibraryGate(modifier: Modifier = Modifier) {
             container.playlistRepository,
             container.playerController,
             container.songGraphs,
+            container.fileChanges,
             modifier
         )
         return

@@ -1,5 +1,9 @@
 package com.example.pulse_music_player.ui.library
 
+import com.example.pulse_music_player.engine.files.PRIMARY_VOLUME
+import com.example.pulse_music_player.engine.files.Place
+import com.example.pulse_music_player.engine.files.normalFolder
+
 /** A song and where its file is, such as "Internal storage/Music/Rock" and "Dream On.mp3". */
 data class FiledSong<T>(val folder: String, val fileName: String, val song: T)
 
@@ -12,8 +16,7 @@ data class FolderContent<T>(val folders: List<SubFolder<T>>, val songs: List<T>)
     val all: List<T> get() = folders.flatMap { it.songs } + songs
 }
 
-/** The phone's own name for its built-in storage. */
-private const val BUILT_IN = "external_primary"
+private const val INTERNAL = "Internal storage"
 
 /** Before Android 10 the folder is a full path: the built-in storage, or a card by its id. */
 private val fullPath = Regex("^/storage/(?:emulated/\\d+|([^/]+))(?:/(.*))?$")
@@ -26,14 +29,14 @@ fun folderPaths(places: List<Pair<String?, String?>>): List<String> {
     val split = places.map { (storage, folder) ->
         val old = fullPath.find(folder.orEmpty())
         when {
-            storage != null || old == null -> (storage ?: BUILT_IN) to folder.orEmpty()
-            else -> old.groupValues[1].ifEmpty { BUILT_IN } to old.groupValues[2]
+            storage != null || old == null -> (storage ?: PRIMARY_VOLUME) to folder.orEmpty()
+            else -> old.groupValues[1].ifEmpty { PRIMARY_VOLUME } to old.groupValues[2]
         }
     }
-    val cards = split.map { it.first }.filter { it != BUILT_IN }.distinct()
+    val cards = split.map { it.first }.filter { it != PRIMARY_VOLUME }.distinct()
     return split.map { (storage, folder) ->
         val root = when {
-            storage == BUILT_IN -> "Internal storage"
+            storage == PRIMARY_VOLUME -> INTERNAL
             cards.size == 1 -> "SD card"
             // Two cards or USB sticks must not be shown as one.
             else -> "SD card $storage"
@@ -43,28 +46,68 @@ fun folderPaths(places: List<Pair<String?, String?>>): List<String> {
     }
 }
 
-/** Where the folder view starts: inside the only storage, or "" for a list of storages. */
-fun <T> topFolder(files: List<FiledSong<T>>): String =
-    files.map { it.folder.substringBefore('/') }.distinct().singleOrNull().orEmpty()
+/**
+ * The storage id behind every first part of a shown path, such as "SD card".
+ * [places] and [paths] are what [folderPaths] was given and what it answered.
+ */
+fun storageNames(places: List<Pair<String?, String?>>, paths: List<String>): Map<String, String> =
+    paths.indices.associate { paths[it].substringBefore('/') to (places[it].first ?: PRIMARY_VOLUME) }
 
-/** [wanted], or the closest folder above it that still has songs. */
-fun <T> existingFolder(files: List<FiledSong<T>>, wanted: String): String {
-    val top = topFolder(files)
+/** The storage and folder behind a shown path, or null when the storage is not known. */
+fun placeOf(shown: String, storages: Map<String, String>): Place? {
+    val root = shown.substringBefore('/')
+    val volume = storages[root] ?: PRIMARY_VOLUME.takeIf { root == INTERNAL } ?: return null
+    return Place(volume, normalFolder(shown.substringAfter('/', "")))
+}
+
+/** The other way: the shown path of [place], or null when its storage is not known. */
+fun shownPath(place: Place, storages: Map<String, String>): String? {
+    val root = storages.entries.firstOrNull { it.value == place.volume }?.key
+        ?: INTERNAL.takeIf { place.volume == PRIMARY_VOLUME } ?: return null
+    val inside = place.path.trim('/')
+    return if (inside.isEmpty()) root else "$root/$inside"
+}
+
+/*
+ * In the functions below, [empty] holds the shown paths of the folders made in Pulse. They
+ * are listed even while no song is in them.
+ */
+
+/** Where the folder view starts: inside the only storage, or "" for a list of storages. */
+fun <T> topFolder(files: List<FiledSong<T>>, empty: List<String> = emptyList()): String =
+    (files.map { it.folder } + empty).map { it.substringBefore('/') }.distinct()
+        .singleOrNull().orEmpty()
+
+/** [wanted], or the closest folder above it that still exists. */
+fun <T> existingFolder(
+    files: List<FiledSong<T>>, wanted: String, empty: List<String> = emptyList()
+): String {
+    val top = topFolder(files, empty)
     var path = wanted
     while (path.isNotEmpty() && path != top) {
-        if (files.any { it.folder == path || it.folder.startsWith("$path/") }) return path
+        if (files.any { isWithin(it.folder, path) } || empty.any { isWithin(it, path) }) return path
         path = path.substringBeforeLast('/', "")
     }
     return top
 }
 
+private fun isWithin(folder: String, path: String) = folder == path || folder.startsWith("$path/")
+
 /** The folders and songs directly inside [path]. "" is the list of storages. */
-fun <T> folderContent(files: List<FiledSong<T>>, path: String): FolderContent<T> {
+fun <T> folderContent(
+    files: List<FiledSong<T>>, path: String, empty: List<String> = emptyList()
+): FolderContent<T> {
     val prefix = if (path.isEmpty()) "" else "$path/"
-    val folders = files.filter { it.folder.startsWith(prefix) && it.folder != path }
-        .groupBy { it.folder.removePrefix(prefix).substringBefore('/') }
-        .map { (name, inside) ->
-            val below = folderContent(inside, prefix + name)
+    fun child(folder: String) = folder.removePrefix(prefix).substringBefore('/')
+    fun isBelow(folder: String) = folder.startsWith(prefix) && folder != path
+
+    val filesBelow = files.filter { isBelow(it.folder) }.groupBy { child(it.folder) }
+    val emptyBelow = empty.filter(::isBelow).groupBy(::child)
+    val folders = (filesBelow.keys + emptyBelow.keys)
+        .map { name ->
+            val below = folderContent(
+                filesBelow[name].orEmpty(), prefix + name, emptyBelow[name].orEmpty()
+            )
             SubFolder(name, prefix + name, below.all)
         }
         .sortedWith(compareBy(NaturalOrder) { it.name })

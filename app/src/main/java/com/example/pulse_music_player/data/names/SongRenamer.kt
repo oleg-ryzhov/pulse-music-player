@@ -1,21 +1,18 @@
 package com.example.pulse_music_player.data.names
 
 import android.content.ContentResolver
-import android.content.ContentUris
 import android.content.ContentValues
 import android.content.IntentSender
-import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import androidx.room.withTransaction
 import com.example.pulse_music_player.data.db.PulseDatabase
+import com.example.pulse_music_player.data.files.SongFiles
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.scan.FileDetails
 import com.example.pulse_music_player.engine.names.WantedFile
 import com.example.pulse_music_player.engine.names.planFileNames
 import com.example.pulse_music_player.engine.names.songFileName
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** The name a song should get. */
@@ -36,7 +33,7 @@ class SongRenamer(
     private val onError: (Throwable) -> Unit
 ) {
     /** Older phones ask for every single file, so there only the names in Pulse change. */
-    val canRenameFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val canRenameFiles = SongFiles.canChange
 
     /**
      * Android's own question whether Pulse may change these songs' files. It must be answered
@@ -44,13 +41,14 @@ class SongRenamer(
      * ask for.
      */
     suspend fun permissionFor(trackIds: Collection<Long>): IntentSender? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        if (!canRenameFiles) return null
         val ids = trackIds.toSet()
         val details = library.fileDetails()
         val uris = database.trackDao().getAll().filter { it.id in ids }
-            .mapNotNull { track -> details[track.mediaStoreId]?.let { fileUri(track.mediaStoreId, it) } }
-        if (uris.isEmpty()) return null
-        return MediaStore.createWriteRequest(resolver, uris).intentSender
+            .mapNotNull { track ->
+                details[track.mediaStoreId]?.let { SongFiles.uri(track.mediaStoreId, it.storage) }
+            }
+        return SongFiles.writeRequest(resolver, uris)
     }
 
     /** Gives songs new names, all in Pulse at once, then file by file on the phone. */
@@ -138,40 +136,20 @@ class SongRenamer(
         RenameResult(songs, done, failed.size)
     }
 
-    /** Runs a change to its end even if the screen closes, and then reads the files again. */
     private suspend fun finish(change: suspend () -> RenameResult): RenameResult =
-        withContext(NonCancellable + Dispatchers.IO) {
-            val result = change()
-            withContext(Dispatchers.Main) { library.rescan() }
-            result
-        }
+        SongFiles.finish(library, change)
 
     /** Renames one file. A failure is written to the error log and does not stop the others. */
-    private fun renameFile(mediaStoreId: Long, file: FileDetails, name: String): Boolean = try {
+    private fun renameFile(mediaStoreId: Long, file: FileDetails, name: String): Boolean {
         val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
-        resolver.update(fileUri(mediaStoreId, file), values, null, null) > 0
-    } catch (e: Exception) {
-        // Android throws several kinds here: no permission, a name in use, a missing card.
-        onError(e)
-        false
-    }
-
-    /** The address of a file on its own storage, because an SD card has another one. */
-    private fun fileUri(mediaStoreId: Long, file: FileDetails): Uri {
-        val storage = file.storage
-        val songs = if (storage != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            MediaStore.Audio.Media.getContentUri(storage)
-        } else {
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        }
-        return ContentUris.withAppendedId(songs, mediaStoreId)
+        return SongFiles.update(resolver, SongFiles.uri(mediaStoreId, file.storage), values, onError)
     }
 
     private fun place(file: FileDetails) = "${file.storage}/${file.folder}".lowercase()
 
     companion object {
         /** Android refuses to ask for more files than this at once. */
-        const val MAX_FILES = 2_000
+        const val MAX_FILES = SongFiles.MAX_FILES
 
         /** No song has an empty title, so with this the next undo only looks at the file. */
         private const val NAMES_DONE = ""

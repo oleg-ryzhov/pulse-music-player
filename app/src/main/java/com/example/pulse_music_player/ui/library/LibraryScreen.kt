@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.files.FileChanges
 import com.example.pulse_music_player.data.graph.SongGraphs
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
@@ -75,6 +76,7 @@ fun LibraryScreen(
     playlistRepository: PlaylistRepository,
     player: PlayerController,
     songGraphs: SongGraphs,
+    fileChanges: FileChanges,
     modifier: Modifier = Modifier
 ) {
     // Null until the database answers, so the saved scroll position is not lost.
@@ -96,6 +98,26 @@ fun LibraryScreen(
     var addIds by rememberSaveable { mutableStateOf<LongArray?>(null) }
     var tagIds by rememberSaveable { mutableStateOf<LongArray?>(null) }
     var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The songs to move, while the folder for them is being picked.
+    var moveIds by rememberSaveable { mutableStateOf<LongArray?>(null) }
+    // What is being done to a folder: its kind and the shown path.
+    var folderTask by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    fun startTask(kind: FolderTask, path: String) {
+        folderTask = arrayListOf(kind.name, path)
+    }
+    // The songs stay ticked until a move really happened.
+    val changes by fileChanges.state.collectAsState()
+    var movesSeen by rememberSaveable { mutableIntStateOf(changes.movesDone) }
+    LaunchedEffect(changes.movesDone) {
+        if (changes.movesDone != movesSeen) selected = null
+        movesSeen = changes.movesDone
+    }
+    val folderMenu = if (!fileChanges.canMove) null else FolderMenu(
+        onNewFolder = { startTask(FolderTask.NEW, it) },
+        onRename = { startTask(FolderTask.RENAME, it) },
+        onMove = { startTask(FolderTask.MOVE, it) },
+        onRemove = { startTask(FolderTask.REMOVE, it) }
+    )
     // True after the user asked for a scan. The one at every start says nothing when it is done.
     var askedToScan by rememberSaveable { mutableStateOf(false) }
 
@@ -128,13 +150,15 @@ fun LibraryScreen(
         selected = remember(selected) { selected?.toHashSet() },
         menuFor = { track ->
             val favorite = FAVORITE_TAG in tagsByTrack?.get(track.id).orEmpty()
-            listOf(
+            listOfNotNull(
                 MenuAction("Play next") { player.playNext(listOf(track)) },
                 MenuAction("Add to queue") { player.addToQueue(listOf(track)) },
                 MenuAction("Add to playlist…") { addIds = longArrayOf(track.id) },
                 MenuAction(if (favorite) "Remove from favorites" else "Add to favorites") {
                     scope.launch { tagRepository.setTag(track.id, FAVORITE_TAG, !favorite) }
                 },
+                MenuAction("Move to folder…") { moveIds = longArrayOf(track.id) }
+                    .takeIf { fileChanges.canMove },
                 MenuAction("Song details") { detailsId = track.id }
             )
         },
@@ -168,7 +192,10 @@ fun LibraryScreen(
                 },
                 onAdd = { addIds = ids },
                 onTag = { tagIds = ids },
-                onCancel = { selected = null }
+                onCancel = { selected = null },
+                onMove = if (fileChanges.canMove) {
+                    { moveIds = ids }
+                } else null
             )
         },
         // With words in the search, back first leaves an album that was found with them.
@@ -230,8 +257,11 @@ fun LibraryScreen(
             ) {
                 when (section) {
                     Section.FOLDERS ->
-                        if (query.isBlank()) FoldersView(list, tracks, repository)
-                        else FoundSongs(list, tracks, query)
+                        if (query.isBlank()) {
+                            FoldersView(list, tracks, repository, fileChanges, folderMenu)
+                        } else {
+                            FoundSongs(list, tracks, query)
+                        }
                     Section.SONGS -> SongsView(
                         list = list,
                         tracks = tracks,
@@ -249,6 +279,16 @@ fun LibraryScreen(
             }
         }
     }
+
+    FileChangeDialogs(
+        tracks = tracks,
+        library = repository,
+        changes = fileChanges,
+        moveIds = moveIds,
+        task = folderTask,
+        onMoveClosed = { moveIds = null },
+        onTaskClosed = { folderTask = null }
+    )
 
     // Reads the song from the live list, so the details also survive rotation.
     TrackDialogs(

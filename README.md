@@ -20,11 +20,27 @@ only: if you press "Search online" while cleaning up song names, it sends those 
   shuffled, queued or added to a playlist, including the folders inside it.
 - The same music can also be seen as songs, albums or artists. Songs come as a list or a grid, and
   can be sorted and filtered by energy, genre and tags.
+- Folders can be managed (Android 11 or newer): make a folder, rename it, move it, remove an empty
+  one, and move one or several songs to another folder. See [Managing folders](#managing-folders).
 - Search looks through all of the music.
 - Swipe a song right to play it next. Press and hold to select several songs, then queue them, tag
   them or add them to a playlist.
 - The three-dot menu opens the song's details: title, artist, energy, BPM, genre, tags and its energy
   graph.
+
+### Managing folders
+- **New folder** makes a folder inside the open one. Android does not tell music players about
+  folders without music, so Pulse remembers the folders you make and shows them as "Empty".
+- **Move to folder…** is in a song's menu and in the bar for selected songs. A folder's menu has
+  **Rename…**, **Move to…** and, for an empty folder made in Pulse, **Remove folder**.
+- Songs can only be moved into the Music folder or below it. Android refuses most other places, and
+  stops counting a file as music in places such as Podcasts or Ringtones. Songs can be moved out of
+  any folder, such as Download.
+- A moved song keeps its tags and playlist places. Nothing is copied or deleted. If the folder
+  already has a file with the same name, the moved one is called "name (2)".
+- Android asks for permission before files change. At most 2,000 songs move at once.
+- Not possible: moving between the phone's own storage and an SD card, and moving covers and other
+  files that are not songs. Those stay in the old folder.
 
 ### Player
 - Plays in the background, with controls in the notification and on the lock screen.
@@ -79,13 +95,14 @@ and WorkManager (background work). The code is in
 
 | Folder | What is in it |
 |---|---|
-| `engine/` | Planning, energy graphs, mixing and the rules for song names. Plain Kotlin without Android, so it is easy to test |
+| `engine/` | Planning, energy graphs, mixing and the rules for song names and folders. Plain Kotlin without Android, so it is easy to test |
 | `audio/` | Reads songs as raw sound, writes M4A files, measures loudness and energy |
 | `playback/` | The playback service, the queue, auto volume and running an event |
 | `data/db/` | Database tables, queries and migrations. `AppContainer` creates the app's shared objects |
 | `data/scan/`, `data/repo/` | Finding music on the phone; reading and changing the library, playlists and events |
 | `data/backup/` | Export and restore |
 | `data/names/` | Renaming songs and files, undo, and the MusicBrainz search |
+| `data/files/` | Moving songs and folders, remembering new folders, and what renaming and moving share |
 | `data/graph/`, `data/mix/` | Measuring the library in the background; making the test mix |
 | `diagnostics/` | The error log |
 | `ui/` | All screens, one folder per area. `ui/theme/` has the colours and text sizes, `ui/components/` the titles, rows and buttons that all screens share |

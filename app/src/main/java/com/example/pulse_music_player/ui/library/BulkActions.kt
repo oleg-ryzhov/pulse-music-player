@@ -30,7 +30,10 @@ import com.example.pulse_music_player.data.db.PlaylistSummary
 import com.example.pulse_music_player.data.repo.MAX_PLAYLIST_NAME
 import com.example.pulse_music_player.data.repo.cleanPlaylistName
 
-/** Shown above the list while tracks are being selected. [onRemove] only inside a playlist. */
+/**
+ * Shown above the list while tracks are being selected. [onRemove] only inside a playlist,
+ * [onMove] only where files can be moved.
+ */
 @Composable
 fun SelectionBar(
     count: Int,
@@ -40,7 +43,8 @@ fun SelectionBar(
     onAdd: () -> Unit,
     onTag: () -> Unit,
     onCancel: () -> Unit,
-    onRemove: (() -> Unit)? = null
+    onRemove: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null
 ) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.fillMaxWidth()) {
@@ -63,6 +67,9 @@ fun SelectionBar(
                 TextButton(onClick = onQueue, enabled = count > 0) { Text("Queue") }
                 TextButton(onClick = onAdd, enabled = count > 0) { Text("Add to…") }
                 TextButton(onClick = onTag, enabled = count > 0) { Text("Tag…") }
+                if (onMove != null) {
+                    TextButton(onClick = onMove, enabled = count > 0) { Text("Move to folder…") }
+                }
                 if (onRemove != null) {
                     TextButton(onClick = onRemove, enabled = count > 0) { Text("Remove") }
                 }
