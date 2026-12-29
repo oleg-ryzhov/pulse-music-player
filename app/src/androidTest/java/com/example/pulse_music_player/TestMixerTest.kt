@@ -5,17 +5,11 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.pulse_music_player.audio.M4aWriter
-import com.example.pulse_music_player.audio.openSong
 import com.example.pulse_music_player.data.db.Track
 import com.example.pulse_music_player.data.mix.MixState
 import com.example.pulse_music_player.data.mix.TestMixer
 import com.example.pulse_music_player.engine.mix.MIX_RATE
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.PI
-import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -47,23 +41,6 @@ class TestMixerTest {
         File(context.noBackupFilesDir, "mixes").deleteRecursively()
     }
 
-    private fun tone(hz: Int, frame: Int, rate: Int) = 0.3 * sin(2 * PI * hz * frame / rate)
-
-    /** One second of silence, then [seconds] of a tone. */
-    private fun wav(name: String, hz: Int, rate: Int, channels: Int, seconds: Int): File {
-        val frames = (seconds + 1) * rate
-        val data = ByteBuffer.allocate(44 + frames * channels * 2).order(ByteOrder.LITTLE_ENDIAN)
-        data.put("RIFF".toByteArray()).putInt(36 + frames * channels * 2).put("WAVEfmt ".toByteArray())
-        data.putInt(16).putShort(1).putShort(channels.toShort()).putInt(rate)
-        data.putInt(rate * channels * 2).putShort((channels * 2).toShort()).putShort(16)
-        data.put("data".toByteArray()).putInt(frames * channels * 2)
-        for (i in 0 until frames) {
-            val value = if (i < rate) 0 else (tone(hz, i, rate) * 32767).toInt()
-            repeat(channels) { data.putShort(value.toShort()) }
-        }
-        return File(folder, name).apply { writeBytes(data.array()) }
-    }
-
     private fun m4a(name: String, hz: Int, seconds: Int): File {
         val file = File(folder, name)
         val samples = FloatArray(MIX_RATE * 2)
@@ -92,23 +69,10 @@ class TestMixerTest {
         }
     }
 
-    /** How strongly [hz] sounds in [samples] from [second] on, for a fifth of a second. */
-    private fun level(samples: FloatArray, second: Double, hz: Int): Double {
-        val from = (second * MIX_RATE).toInt()
-        var a = 0.0
-        var b = 0.0
-        for (i in 0 until MIX_RATE / 5) {
-            val value = samples[from + i]
-            a += value * sin(2 * PI * hz * i / MIX_RATE)
-            b += value * sin(2 * PI * hz * i / MIX_RATE + PI / 2)
-        }
-        return sqrt(a * a + b * b) / (MIX_RATE / 10)
-    }
-
     @Test
     fun joinsSongsOfDifferentFormats() {
         val songs = listOf(
-            wav("a.wav", 440, 48_000, 2, 8), wav("b.wav", 880, 22_050, 1, 8), m4a("c.m4a", 1320, 8)
+            wav(folder, "a.wav", 440, 48_000, 2, 8), wav(folder, "b.wav", 880, 22_050, 1, 8), m4a("c.m4a", 1320, 8)
         )
         mixer.start(songs.map(::track))
         val state = result()
@@ -124,17 +88,8 @@ class TestMixerTest {
         assertTrue(runBlocking { mixer.saveCopy(Uri.fromFile(copy)) })
         assertTrue(copy.readBytes().contentEquals(mix.file.readBytes()))
 
-        val left = FloatArray((mix.lengthMs / 1000 + 2).toInt() * MIX_RATE)
-        var frames = 0
-        openSong(context, Uri.fromFile(mix.file)).use { source ->
-            val buffer = FloatArray(2048)
-            do {
-                val got = source.read(buffer, 1024)
-                for (i in 0 until got) left[frames + i] = buffer[i * 2]
-                frames += got
-            } while (got == 1024)
-        }
-        assertEquals(18.67, frames.toDouble() / MIX_RATE, 0.3)
+        val left = leftSide(context, mix.file)
+        assertEquals(18.67, left.size.toDouble() / MIX_RATE, 0.3)
 
         val tones = listOf(440, 880, 1320)
         fun levels(second: Double) = tones.map { level(left, second, it) }
@@ -168,13 +123,13 @@ class TestMixerTest {
     @Test
     fun namesTheSongItCannotRead() {
         val broken = File(folder, "broken.mp3").apply { writeText("not music") }
-        mixer.start(listOf(track(wav("a.wav", 440, 44_100, 2, 3)), track(broken)))
+        mixer.start(listOf(track(wav(folder, "a.wav", 440, 44_100, 2, 3)), track(broken)))
         assertEquals(MixState.Failed("broken.mp3"), result())
     }
 
     @Test
     fun cancelLeavesNothingBehind() {
-        val song = track(wav("a.wav", 440, 48_000, 2, 60))
+        val song = track(wav(folder, "a.wav", 440, 48_000, 2, 60))
         mixer.start(listOf(song, song, song))
         runBlocking { withTimeout(60_000) { mixer.state.first { it is MixState.Mixing } } }
         mixer.cancel()
