@@ -37,7 +37,7 @@ fun MiniPlayer(
     onNext: () -> Unit,
     onPrevious: () -> Unit
 ) {
-    val active = state.mediaStoreId != null
+    val active = state.loaded
     val error = state.error
     // An error must be seen even when no song could be loaded.
     if (!active && error == null) return

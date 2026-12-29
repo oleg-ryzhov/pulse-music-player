@@ -2,6 +2,7 @@ package com.example.pulse_music_player.ui.events
 
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulse_music_player.PulseApp
 import com.example.pulse_music_player.data.db.Event
+import com.example.pulse_music_player.data.mix.EventMix
+import com.example.pulse_music_player.data.mix.EventMixState
 import com.example.pulse_music_player.data.repo.EventMusic
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.toPlanItem
@@ -38,6 +41,7 @@ import com.example.pulse_music_player.ui.components.ScreenTitle
 import com.example.pulse_music_player.ui.components.UNKNOWN_ARTIST
 import com.example.pulse_music_player.ui.library.MenuAction
 import com.example.pulse_music_player.ui.library.TrackMenu
+import com.example.pulse_music_player.ui.settings.listenFrom
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.random.Random
@@ -61,6 +65,10 @@ fun PlanPreview(
     var message by remember { mutableStateOf<String?>(null) }
     /** The time for which a song is being chosen, or null when the dialog is closed. */
     var placingAt by remember { mutableStateOf<Long?>(null) }
+    val mixer = container.eventMixer
+    val mixState by mixer.state.collectAsState()
+    val mixing = mixState is EventMixState.Working
+    var mix by remember(event.id) { mutableStateOf<EventMix?>(null) }
     val scope = rememberCoroutineScope()
     val zone = ZoneId.systemDefault()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
@@ -90,12 +98,14 @@ fun PlanPreview(
         busy = false
     }
 
-    fun startAt(anchorMs: Long) {
+    /** Plays [file] if there is one, and otherwise the plan song by song. */
+    fun startAt(anchorMs: Long, file: EventMix?) {
         val current = preview ?: return
         conductor.start(
             LiveEvent(
-                event.id, anchorMs, event.durationMs, current.music.details.pivot?.atOffsetMs,
-                current.music.tracks, current.plan
+                event.id, anchorMs, file?.lengthMs ?: event.durationMs,
+                if (file != null) file.pivotAtMs else current.music.details.pivot?.atOffsetMs,
+                current.music.tracks, file?.plan ?: current.plan, mix = file
             )
         ) { rest ->
             current.music.plan(
@@ -115,12 +125,17 @@ fun PlanPreview(
     }
 
     LaunchedEffect(event.id) { load(regenerate = false) }
+    // Also when a mix has just been finished.
+    LaunchedEffect(event.id, mixing) { mix = mixer.find(event.id) }
     BackHandler(onBack = onClose)
 
     val shown = preview
     val placed = shown?.music?.details?.placed.orEmpty()
     val plan = running?.plan ?: shown?.plan.orEmpty()
     val pivotAt = if (running != null) running.pivotAtMs else shown?.music?.details?.pivot?.atOffsetMs
+    val goodMix = mix?.takeIf {
+        shown != null && it.isMadeFrom(shown.plan, shown.music.details.pivot?.atOffsetMs)
+    }
     val pivotPlace = pivotAt?.let { at ->
         pivotIndex(plan.map { it.startOffsetMs }, plan.map { it.durationMs }, at)
     }
@@ -157,7 +172,11 @@ fun PlanPreview(
                     val now = System.currentTimeMillis()
                     val start = event.startAt
                     val joining = start != null && now in start..(start + event.durationMs)
-                    Button(onClick = { startAt(if (joining) start!! else now) }) {
+                    // Mixing keeps the phone busy, and a finished mix would replace the playing one.
+                    Button(
+                        onClick = { startAt(if (joining) start!! else now, goodMix) },
+                        enabled = !mixing
+                    ) {
                         Text(if (joining) "Join live" else "Start now")
                     }
                     if (start != null && now < start) {
@@ -165,7 +184,10 @@ fun PlanPreview(
                     }
                     shown.music.details.pivot?.let { pivot ->
                         OutlinedButton(
-                            onClick = { startAt(now - (pivot.atOffsetMs - 90_000).coerceAtLeast(0)) }
+                            onClick = {
+                                startAt(now - (pivot.atOffsetMs - 90_000).coerceAtLeast(0), goodMix)
+                            },
+                            enabled = !mixing
                         ) { Text("Rehearse the Pivot (starts 90 s before)") }
                     }
                 }
@@ -179,6 +201,36 @@ fun PlanPreview(
                     "Changed the playlist, a song's energy or its big moment? Tap Regenerate.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (running == null && shown != null && shown.plan.isNotEmpty()) {
+                    EventMixSection(
+                        eventId = event.id,
+                        planMs = shown.plan.last().let { it.startOffsetMs + it.durationMs },
+                        mixer = mixer,
+                        mix = mix,
+                        upToDate = goodMix != null,
+                        enabled = !busy,
+                        onCreate = {
+                            player.removeMix()
+                            mixer.start(shown.music, shown.plan)
+                        },
+                        onPlayOld = {
+                            val now = System.currentTimeMillis()
+                            val start = event.startAt
+                            val old = mix
+                            if (old != null) {
+                                val joining = start != null && now in start..(start + old.lengthMs)
+                                startAt(if (joining) start!! else now, old)
+                            }
+                        },
+                        onDelete = {
+                            player.removeMix()
+                            scope.launch {
+                                mixer.delete(event.id).join()
+                                mix = mixer.find(event.id)
+                            }
+                        }
+                    )
+                }
             }
         }
         items(plan.size) { index ->
@@ -191,10 +243,15 @@ fun PlanPreview(
                 pivotAt?.takeIf { index == pivotPlace }?.let { "big moment at ${clock(it)}" },
                 "stays at this time".takeIf { fixed }
             )
+            // Tapping a song plays the place where it comes in, to judge the transition.
+            val listen = goodMix?.takeIf { running == null && !mixing }
             ListItem(
+                modifier = if (listen == null) Modifier else Modifier.clickable(
+                    onClickLabel = "Listen to how it comes in"
+                ) { player.listenToMix(listen, listenFrom(item.startOffsetMs)) },
                 overlineContent = { Text(notes.joinToString(" · ")) },
                 headlineContent = {
-                    Text(track?.title ?: "Missing song", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track?.title ?: running?.title(item.trackId) ?: "Missing song", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 supportingContent = {
                     Text(

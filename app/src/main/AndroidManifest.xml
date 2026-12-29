@@ -43,6 +43,12 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Goes on making an event's mix while the screen is off. -->
+        <service
+            android:name=".data.mix.MixService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 
 </manifest>

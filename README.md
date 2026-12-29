@@ -77,9 +77,19 @@ only: if you press "Search online" while cleaning up song names, it sends those 
 - The plan can be previewed. During the event Pulse can join at the right place, skip, pause and
   return to the schedule, and move the Pivot.
 
+### Final mix (new in 1.6)
+- **Create final mix** turns the plan into one file: every song at its planned second, smooth
+  transitions, and the same volume throughout. It goes on with the screen off and can be cancelled.
+- The event then plays this file by the clock. After a pause it jumps back to the schedule. There is
+  no skipping and no moving the Pivot in a mix.
+- Tap a song in the plan to hear how it comes in, from 10 seconds before.
+- When the plan changes, the mix is marked as out of date, and the event plays song by song until a new
+  one is made. It also plays song by song if the file cannot be read.
+- Save a copy puts the file anywhere, for example to play it from a computer.
+
 ### Mix test
-- Settings > Mix test joins 3 songs into one file with smooth transitions. It is the first step
-  towards preparing a whole event as one file. Both steps, checking and mixing, show their progress.
+- Settings > Mix test joins 3 songs into one file with smooth transitions. It is a quick way
+  to judge the transitions. Both steps, checking and mixing, show their progress.
 
 ### Keeping data safe
 - Settings > Export library data saves names, tags, playlists and events to a file. It does not
@@ -104,7 +114,7 @@ and WorkManager (background work). The code is in
 | `data/backup/` | Export and restore |
 | `data/names/` | Renaming songs and files, undo, and the MusicBrainz search |
 | `data/files/` | Moving songs and folders, remembering new folders, and what renaming and moving share |
-| `data/graph/`, `data/mix/` | Measuring the library in the background; making the test mix |
+| `data/graph/`, `data/mix/` | Measuring the library in the background; making the test mix and the mix of an event |
 | `diagnostics/` | The error log |
 | `ui/` | All screens, one folder per area. `ui/theme/` has the colours and text sizes, `ui/components/` the titles, rows and buttons that all screens share |
 
@@ -123,11 +133,14 @@ and WorkManager (background work). The code is in
    renames the files one by one. Two files in a folder never get the same name.
 
 ### How a mix is made
-1. Every song is checked for its loudness and for silence at its start and end.
+1. Every song is checked for its loudness and for silence at its start and end. For an event the song
+   graphs already have this. `EventClips` turns the plan into clips without changing its times.
 2. `Mixer` overlaps the songs, fades between them and evens out their volume. `Limiter` prevents
    distortion.
 3. `M4aWriter` saves the result. Reading, mixing and saving run at the same time on separate
    threads to save time.
+4. `EventMixStore` keeps the file together with the plan it was made from. `MixService` keeps the
+   phone awake while an event is mixed.
 
 ## Build and test
 

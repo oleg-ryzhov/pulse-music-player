@@ -3,9 +3,11 @@ package com.example.pulse_music_player.playback
 import android.os.Looper
 import android.os.Handler
 import android.widget.Toast
+import android.net.Uri
 import android.provider.MediaStore
 import android.content.ContentUris
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import android.content.ComponentName
 import android.content.Context
 import androidx.core.content.ContextCompat
@@ -14,6 +16,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.mix.EventMix
+import com.example.pulse_music_player.data.mix.MIX_ID
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +43,10 @@ data class PlayerState(
     /** One of the Player.REPEAT_MODE_ values. */
     val repeatMode: Int = 0,
     val error: String? = null
-)
+) {
+    /** Something is in the player: a song, or the mix of an event, which has no song id. */
+    val loaded: Boolean get() = queue.isNotEmpty()
+}
 
 /** The part of a song an event plays: [lengthMs] from [startMs] on. */
 class PlannedClip(val track: Track, val startMs: Long, val lengthMs: Long)
@@ -181,6 +188,36 @@ class PlayerController(context: Context) {
             it.prepare()
             it.play()
         }
+    }
+
+    /** Plays the one file with a whole event from [positionMs] on. */
+    fun playMix(mix: EventMix, positionMs: Long) {
+        val item = MediaItem.Builder()
+            .setMediaId(mix.mediaId)
+            .setUri(Uri.fromFile(mix.file))
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(mix.name).setArtist("Final mix").build()
+            )
+            .build()
+        withController {
+            it.repeatMode = Player.REPEAT_MODE_OFF
+            it.shuffleModeEnabled = false
+            unshuffled = null
+            it.volume = 1f
+            it.setMediaItem(item, positionMs)
+            it.prepare()
+            it.play()
+        }
+    }
+
+    /** Plays a part of a mix outside of its event, to check it. */
+    fun listenToMix(mix: EventMix, positionMs: Long) {
+        if (!refusedForEvent()) playMix(mix, positionMs.coerceAtLeast(0))
+    }
+
+    /** Empties the player if a mix is in it. A mix makes no sense in a queue of songs. */
+    fun removeMix() = withController {
+        if (it.currentMediaItem?.mediaId?.startsWith(MIX_ID) == true) it.clearMediaItems()
     }
 
     /** What the player is doing right now, or null before it is connected. */

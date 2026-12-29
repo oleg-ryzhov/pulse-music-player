@@ -48,11 +48,12 @@ fun LivePanel(live: LiveEvent, conductor: EventConductor, player: PlayerControll
             style = MaterialTheme.typography.displayMedium
         )
         live.plan.getOrNull(index)?.let {
-            Text("Now: ${live.tracks[it.trackId]?.title}", style = MaterialTheme.typography.titleMedium)
+            Text("Now: ${live.title(it.trackId)}", style = MaterialTheme.typography.titleMedium)
         }
-        live.plan.getOrNull(index + 1)?.let { Text("Next: ${live.tracks[it.trackId]?.title}") }
+        live.plan.getOrNull(index + 1)?.let { Text("Next: ${live.title(it.trackId)}") }
         val at = live.pivotAtMs
-        if (at != null && pivot != null) {
+        // In a mix every time is fixed, so there is nothing to move or skip.
+        if (at != null && pivot != null && live.mix == null) {
             val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
             val clock = formatEventStart(live.anchorMs + at, ZoneId.systemDefault(), is24Hour)
             Text("Move the Pivot ($clock)")
@@ -68,12 +69,14 @@ fun LivePanel(live: LiveEvent, conductor: EventConductor, player: PlayerControll
                 }
             }
         }
-        Text(if (live.paused) "Paused. Resuming jumps back to the schedule." else "On plan")
+        Text(if (live.paused) "Paused. Resuming jumps back to the schedule." else if (live.mix != null) "On plan, playing the final mix" else "On plan")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { player.togglePlayPause() }) {
                 Text(if (live.paused) "Resume" else "Pause")
             }
-            OutlinedButton(onClick = { conductor.skip() }, enabled = !live.paused) { Text("Skip") }
+            if (live.mix == null) {
+                OutlinedButton(onClick = { conductor.skip() }, enabled = !live.paused) { Text("Skip") }
+            }
             TextButton(
                 onClick = {
                     conductor.stop()

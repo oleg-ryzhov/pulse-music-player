@@ -145,6 +145,7 @@ fun EventsScreen(
                         container.playerController.pause()
                     }
                     scope.launch { repository.delete(event.id) }
+                    container.eventMixer.delete(event.id)
                     deletingId = null
                 }) { Text("Delete") }
             },

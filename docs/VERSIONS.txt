@@ -21,6 +21,14 @@ New
   has no big moment yet.
 - Pulse suggests up to three big moments for a song instead of one, best first.
   Tap one in the song's details to use it.
+- Create final mix, below the plan of an event, prepares the whole evening as
+  one file with smooth transitions and even volume. You can turn the screen off
+  while it works. The event then plays this file by the clock.
+- Tap a song in the plan to hear how it comes in. If you don't like a
+  transition, change the plan and create the mix again.
+- If the plan changes later, Pulse says that the mix is out of date and never
+  plays it unless you ask for it.
+- The mix can be saved as a copy, for example to have it on a second device.
 - You can now manage your folders (Android 11 or newer). Make a new folder,
   rename or move a folder, and move songs to another folder: from a song's menu,
   or press and hold to select several songs. An empty folder that you made in

@@ -175,7 +175,7 @@ private fun Controls(player: PlayerController, state: PlayerState, eventRunning:
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (state.mediaStoreId != null) {
+            if (state.loaded) {
                 Text(
                     text = state.artist ?: UNKNOWN_ARTIST,
                     style = MaterialTheme.typography.bodyLarge,

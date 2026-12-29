@@ -83,7 +83,8 @@ class AutoVolume(
         songs = now
 
         job?.cancel()
-        if (!enabled || current == null) {
+        // The mix of an event has no numeric id. Its songs are already equally loud.
+        if (!enabled || current?.mediaId?.toLongOrNull() == null) {
             setGain(0)
             return
         }

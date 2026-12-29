@@ -8,6 +8,8 @@ import com.example.pulse_music_player.data.files.FileChanges
 import com.example.pulse_music_player.data.files.FolderStore
 import com.example.pulse_music_player.data.files.SongMover
 import com.example.pulse_music_player.data.graph.SongGraphs
+import com.example.pulse_music_player.data.mix.EventMixState
+import com.example.pulse_music_player.data.mix.EventMixer
 import com.example.pulse_music_player.data.mix.MixState
 import com.example.pulse_music_player.data.mix.TestMixer
 import com.example.pulse_music_player.data.names.MusicBrainz
@@ -46,6 +48,7 @@ class AppContainer(context: Context) {
             appContext, database,
             waitForTurn = {
                 testMixer.state.first { it !is MixState.Checking && it !is MixState.Mixing }
+                eventMixer.state.first { it !is EventMixState.Working }
             },
             onError = errorLog::record
         )
@@ -63,6 +66,8 @@ class AppContainer(context: Context) {
     }
 
     val testMixer: TestMixer by lazy { TestMixer(appContext, errorLog::record) }
+
+    val eventMixer: EventMixer by lazy { EventMixer(appContext, errorLog::record) }
 
     val songRenamer: SongRenamer by lazy {
         SongRenamer(

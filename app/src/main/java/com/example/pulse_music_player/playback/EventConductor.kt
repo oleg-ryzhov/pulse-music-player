@@ -1,8 +1,10 @@
 package com.example.pulse_music_player.playback
 
 import com.example.pulse_music_player.data.db.Track
+import com.example.pulse_music_player.data.mix.EventMix
 import com.example.pulse_music_player.engine.Correction
 import com.example.pulse_music_player.engine.PlannedTrack
+import com.example.pulse_music_player.engine.Spot
 import com.example.pulse_music_player.engine.canMovePivot
 import com.example.pulse_music_player.engine.correct
 import com.example.pulse_music_player.engine.keptForMove
@@ -34,8 +36,13 @@ data class LiveEvent(
     val pivotAtMs: Long?,
     val tracks: Map<Long, Track>,
     val plan: List<PlannedTrack>,
-    val paused: Boolean = false
+    val paused: Boolean = false,
+    /** The file with the whole event. Null when the songs play one by one. */
+    val mix: EventMix? = null
 ) {
+    /** The name of a planned song. A mix still knows the songs that have left the library. */
+    fun title(trackId: Long): String? = tracks[trackId]?.title ?: mix?.titles?.get(trackId)
+
     /** The song whose big moment is planned for the Pivot. */
     val pivotTrackId: Long?
         get() = pivotAtMs?.let { at ->
@@ -80,7 +87,10 @@ class EventConductor(private val player: PlayerController) {
         job = scope.launch { run() }
     }
 
-    fun skip() = player.next()
+    /** Not possible in a mix, which is one piece of music. */
+    fun skip() {
+        if (_state.value?.mix == null) player.next()
+    }
 
     /**
      * Moves the Pivot by [deltaMs] and plans the music after the current song again. The new
@@ -99,7 +109,7 @@ class EventConductor(private val player: PlayerController) {
     }
 
     private suspend fun moveNow(deltaMs: Long) {
-        val event = _state.value ?: return
+        val event = _state.value?.takeIf { it.mix == null } ?: return
         val old = event.pivotAtMs ?: return
         val time = System.currentTimeMillis() - event.anchorMs
         val at = old + deltaMs
@@ -131,17 +141,25 @@ class EventConductor(private val player: PlayerController) {
     fun stop() {
         job?.cancel()
         job = null
-        if (_state.value != null) player.setVolume(1f)
+        val event = _state.value
+        if (event != null) player.setVolume(1f)
+        if (event?.mix != null) player.removeMix()
         _state.value = null
         player.eventRunning = false
     }
 
     /** Queues the plan from the spot the clock says. False when nothing is left to play. */
     private fun load(event: LiveEvent): Boolean {
-        val time = System.currentTimeMillis() - event.anchorMs
+        val time = (System.currentTimeMillis() - event.anchorMs).coerceAtLeast(0)
+        if (event.mix != null) {
+            if (time >= event.mix.lengthMs) return false
+            player.playMix(event.mix, time)
+            player.eventRunning = true
+            _state.value = event
+            return true
+        }
         val spot = spotAt(
-            event.plan.map { it.startOffsetMs }, event.plan.map { it.durationMs },
-            time.coerceAtLeast(0)
+            event.plan.map { it.startOffsetMs }, event.plan.map { it.durationMs }, time
         ) ?: return false
         if (event.plan.any { it.trackId !in event.tracks }) return false
         player.playClipped(event.clips(), spot.index, spot.positionMs)
@@ -158,9 +176,11 @@ class EventConductor(private val player: PlayerController) {
             val event = _state.value ?: return
             val now = System.currentTimeMillis()
             val time = now - event.anchorMs
-            val spot = spotAt(
-                event.plan.map { it.startOffsetMs }, event.plan.map { it.durationMs }, time
-            )
+            val spot = if (event.mix != null) {
+                Spot(0, time).takeIf { time < event.mix.lengthMs }
+            } else {
+                spotAt(event.plan.map { it.startOffsetMs }, event.plan.map { it.durationMs }, time)
+            }
             if (spot == null) {
                 player.pause()
                 stop()
@@ -168,7 +188,17 @@ class EventConductor(private val player: PlayerController) {
             }
             val snapshot = player.snapshot() ?: continue
             if (now < settleUntil || planning) continue
-            val queued = event.plan.map { event.tracks.getValue(it.trackId).mediaStoreId.toString() }
+            if (event.mix != null && player.state.value.error != null) {
+                // The file cannot be played. The same songs one by one are better than silence.
+                if (!load(event.copy(mix = null))) {
+                    stop()
+                    return
+                }
+                settleUntil = now + 2_000
+                continue
+            }
+            val queued = event.mix?.let { listOf(it.mediaId) }
+                ?: event.plan.map { event.tracks.getValue(it.trackId).mediaStoreId.toString() }
             // Something else was queued, so the person has left the event.
             if (snapshot.ids != queued) {
                 stop()
@@ -176,6 +206,18 @@ class EventConductor(private val player: PlayerController) {
             }
             if (event.paused != snapshot.paused) _state.value = event.copy(paused = snapshot.paused)
             if (!snapshot.playing) continue
+            val toPivot = event.pivotAtMs?.let { at ->
+                if (time in at..at + 1_000) 0L else at - time
+            }
+            if (event.mix != null) {
+                // The fades are in the file. Only the clock has to be followed.
+                val fix = correct(spot, 0, snapshot.positionMs, event.mix.lengthMs, toPivot)
+                if (fix is Correction.Seek) {
+                    player.seekToSpot(0, fix.spot.positionMs)
+                    settleUntil = now + 1_500
+                }
+                continue
+            }
 
             val item = event.plan[spot.index]
             val track = event.tracks.getValue(item.trackId)
@@ -194,9 +236,6 @@ class EventConductor(private val player: PlayerController) {
                 volume = wanted
             }
 
-            val toPivot = event.pivotAtMs?.let { at ->
-                if (time in at..at + 1_000) 0L else at - time
-            }
             when (val fix = correct(
                 spot, snapshot.index, snapshot.positionMs, item.durationMs, toPivot
             )) {
