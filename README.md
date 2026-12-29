@@ -47,8 +47,9 @@ only: if you press "Search online" while cleaning up song names, it sends those 
 
 ### Song energy graphs (new in 1.3)
 - Pulse listens to every song once and draws how its energy changes from start to end.
-- It suggests the song's **big moment**, for example the start of a solo. The moment can be moved on
-  the graph or typed. A moment the user chose is never replaced by a suggestion.
+- It suggests up to three **big moments**, best first, for example the start of a solo. The first one is
+  used unless another is picked. The moment can also be moved on the graph or typed. A moment the user
+  chose is never replaced by a suggestion.
 - Measuring happens in the background. Settings shows the progress.
 
 ### Events
@@ -61,7 +62,7 @@ only: if you press "Search online" while cleaning up song names, it sends those 
 
 ### Mix test
 - Settings > Mix test joins 3 songs into one file with smooth transitions. It is the first step
-  towards preparing a whole event as one file.
+  towards preparing a whole event as one file. Both steps, checking and mixing, show their progress.
 
 ### Keeping data safe
 - Settings > Export library data saves names, tags, playlists and events to a file. It does not
@@ -93,7 +94,8 @@ and WorkManager (background work). The code is in
 1. `SongDecoder` turns the file into raw sound.
 2. `GraphMeter` measures loudness, brightness and the amount of new sound over time.
 3. The three values are saved in the database. `SongEnergy` combines them into 0 to 100 and looks
-   for the big moment, so the formula can be improved without measuring again.
+   for the big moments: a rise that stays up, or a strong hit inside a part that is already loud. The
+   formula can be improved without measuring again.
 
 ### How a song gets a better name
 1. `NameCleaner` removes links, bot names, track numbers and labels such as "Official Video", and

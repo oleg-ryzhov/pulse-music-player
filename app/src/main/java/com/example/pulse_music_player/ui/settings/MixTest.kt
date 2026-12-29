@@ -70,6 +70,7 @@ import com.example.pulse_music_player.ui.library.formatDuration
 import com.example.pulse_music_player.ui.library.search
 import java.io.File
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -144,7 +145,14 @@ internal fun MixTestSection(mixer: TestMixer, library: LibraryRepository, player
                         onClose = close
                     )
                     is MixState.Checking -> Working(mixer::cancel) {
-                        Text("Checking song ${current.song} of ${current.songs}")
+                        LinearProgressIndicator(
+                            progress = { current.share },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Checking song ${current.song} of ${current.songs}, " +
+                                "${(current.share * 100).roundToInt()}%"
+                        )
                     }
                     is MixState.Mixing -> Working(mixer::cancel) {
                         val share = current.share.coerceIn(0f, 1f)

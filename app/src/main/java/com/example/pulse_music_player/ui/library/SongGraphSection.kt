@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ private const val LEAD_IN_MS = 5_000L
 /**
  * The song's energy over time and its big moment, which the user can move by touching the
  * graph, typing a time or stepping by a second. [energy] is the user's own energy, or null.
+ * [suggestions] are Pulse's own ideas for the big moment, the best one first.
  * [onValid] says whether the typed time can be saved.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -60,9 +62,9 @@ internal fun SongGraphSection(
     energy: Int?,
     momentMs: Long?,
     momentByUser: Boolean,
-    suggestedMs: Long?,
+    suggestions: List<Long>,
     onMoment: (Long?) -> Unit,
-    onUseSuggestion: () -> Unit,
+    onSuggestion: (Long?) -> Unit,
     onPlayFrom: (Long) -> Unit,
     onValid: (Boolean) -> Unit
 ) {
@@ -93,7 +95,7 @@ internal fun SongGraphSection(
         when {
             graph == null -> SmallText("Not measured yet. Pulse measures songs in the background.")
             !measured -> SmallText("This song could not be measured.")
-            else -> EnergyGraph(graph, energy, track.durationMs, momentMs) { choose(it) }
+            else -> EnergyGraph(graph, energy, track.durationMs, momentMs, suggestions) { choose(it) }
         }
 
         Row(
@@ -139,13 +141,21 @@ internal fun SongGraphSection(
                 onClick = { momentMs?.let { onPlayFrom((it - LEAD_IN_MS).coerceAtLeast(0)) } },
                 enabled = momentMs != null
             ) { Text("Play from 5 s before") }
-            if (momentByUser && measured) {
-                TextButton(
-                    onClick = {
-                        text = momentText(suggestedMs)
-                        onUseSuggestion()
-                    }
-                ) { Text("Use suggestion") }
+        }
+
+        if (suggestions.isNotEmpty()) {
+            SmallText("Pulse's suggestions, the best one first")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                suggestions.forEachIndexed { index, ms ->
+                    FilterChip(
+                        selected = momentMs?.let(::wholeSecond) == ms,
+                        onClick = {
+                            text = momentText(ms)
+                            onSuggestion(ms)
+                        },
+                        label = { Text("${index + 1}.  ${formatDuration(ms)}") }
+                    )
+                }
             }
         }
     }
@@ -158,6 +168,7 @@ private fun EnergyGraph(
     energy: Int?,
     durationMs: Long,
     momentMs: Long?,
+    suggestions: List<Long>,
     onChoose: (Long) -> Unit
 ) {
     val colors = curveColors()
@@ -189,6 +200,18 @@ private fun EnergyGraph(
                 }
         ) {
             drawCurve(points, durationMs, colors, selected = null, showPoints = false)
+            if (durationMs > 0) {
+                inset(CurveInset.toPx()) {
+                    // Thin and pale, so they are not taken for the chosen moment.
+                    for (ms in suggestions) {
+                        val x = xForOffset(ms, durationMs, size.width)
+                        drawLine(
+                            colors.selected.copy(alpha = 0.45f),
+                            Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx()
+                        )
+                    }
+                }
+            }
             if (momentMs != null && durationMs > 0) {
                 inset(CurveInset.toPx()) {
                     val x = xForOffset(momentMs.coerceIn(0, durationMs), durationMs, size.width)

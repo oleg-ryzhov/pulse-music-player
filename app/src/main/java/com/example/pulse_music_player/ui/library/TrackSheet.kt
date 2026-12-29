@@ -58,7 +58,7 @@ import com.example.pulse_music_player.data.repo.parseBpm
 import com.example.pulse_music_player.data.repo.parseTagInput
 import com.example.pulse_music_player.engine.graph.averageEnergy
 import com.example.pulse_music_player.engine.graph.energyGraph
-import com.example.pulse_music_player.engine.graph.suggestMomentMs
+import com.example.pulse_music_player.engine.graph.suggestMomentsMs
 import com.example.pulse_music_player.playback.PlayerController
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -97,7 +97,9 @@ fun TrackSheet(
     val measuredEnergy = remember(graph) {
         graph?.let { averageEnergy(energyGraph(it.toMeasures())) }
     }
-    val suggestedMs = remember(graph) { graph?.let { suggestMomentMs(it.toMeasures()) } }
+    val suggestions = remember(graph, track.durationMs) {
+        graph?.let { suggestMomentsMs(it.toMeasures()) }.orEmpty().filter { it < track.durationMs }
+    }
     // Null while the user changed nothing: the song's own values are shown, also when the
     // analysis finds a moment while the sheet is open, and saving leaves them alone.
     var moment by remember(track.id) { mutableStateOf<MomentEdit?>(null) }
@@ -209,9 +211,11 @@ fun TrackSheet(
                 energy = current.takeIf { energySource == EnergySource.USER },
                 momentMs = if (edit != null) edit.ms else track.dropOffsetMs,
                 momentByUser = edit?.byUser ?: track.momentByUser,
-                suggestedMs = suggestedMs,
+                suggestions = suggestions,
                 onMoment = { moment = MomentEdit(it, byUser = true) },
-                onUseSuggestion = { moment = MomentEdit(suggestedMs, byUser = false) },
+                // Only the best one is Pulse's own choice. Picking another one is the user's
+                // decision, so later versions of Pulse must not change it.
+                onSuggestion = { moment = MomentEdit(it, byUser = it != suggestions.firstOrNull()) },
                 onPlayFrom = { playerController.playFrom(track, it) },
                 onValid = { momentValid = it }
             )

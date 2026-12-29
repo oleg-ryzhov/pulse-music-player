@@ -33,6 +33,33 @@ private const val NEAR_THE_TOP = 10.0
 /** With a smaller rise than this the song has no clear big moment. */
 private const val SMALLEST_MOMENT_RISE = 5.0
 
+/** How many places are suggested at most. */
+const val MOST_MOMENTS = 3
+
+/** Suggestions closer together than this would be the same moment. */
+private const val MOMENTS_APART_STEPS = 15
+
+/** A hit is one second compared with this many seconds before it. */
+private const val HIT_WINDOW_STEPS = 8
+
+/**
+ * The extra energy of this many seconds is added up. One second is not enough: a hit often
+ * falls on the border of two, and then it would be found on one phone and missed on another.
+ */
+private const val HIT_STEPS = 3
+
+/** Less extra energy than this is the normal beat of the music. */
+private const val SMALLEST_HIT = 9.0
+
+/** A hit counts only when the music before it was already about as strong as it gets. */
+private const val STRONG_BEFORE = 8.0
+
+/** The song clearly changes at a rise like this. A smaller one is a weaker idea than a hit. */
+private const val BIG_RISE = 15.0
+
+/** What a moment at the very end would gain over one at the beginning. */
+private const val LATE_BONUS = 10.0
+
 /** The energy of a song over time, 0 to 100 for every step. Empty when nothing was measured. */
 fun energyGraph(measures: SongMeasures): IntArray {
     val raw = rawEnergy(measures)
@@ -58,38 +85,67 @@ fun movedTo(graph: IntArray, energy: Int): IntArray {
     return IntArray(graph.size) { (graph[it] + change).coerceIn(0, 100) }
 }
 
+/** Where the song's big moment most likely begins, or null when the song has no clear one. */
+fun suggestMomentMs(measures: SongMeasures): Long? = suggestMomentsMs(measures).firstOrNull()
+
 /**
- * Where the song's big moment begins: the strongest lasting rise into one of its strongest
- * parts. Null when the song has no clear one.
+ * Up to [MOST_MOMENTS] places where the song's big moment may begin, the best one first. Empty
+ * when the song has no clear one.
+ *
+ * There are two kinds. A rise is where the music becomes stronger and stays strong. A hit is a
+ * short stronger moment in music that is strong already, such as the scream in Dream On: a
+ * rise can never find that. The best of each kind is always offered, because they are
+ * different ideas. The rise comes first when it is a big one.
  */
-fun suggestMomentMs(measures: SongMeasures): Long? {
+fun suggestMomentsMs(measures: SongMeasures): List<Long> {
     // Not the smoothed graph, because smoothing would blur the exact second.
     val raw = rawEnergy(measures)
     // The song's own beginning is not its big moment.
     val steps = MOMENT_WINDOW_STEPS..raw.size - MOMENT_WINDOW_STEPS
-    if (steps.isEmpty()) return null
+    if (steps.isEmpty()) return emptyList()
 
     val sums = DoubleArray(raw.size + 1)
     for (i in raw.indices) sums[i + 1] = sums[i] + raw[i]
     fun average(from: Int, to: Int) = (sums[to] - sums[from]) / (to - from)
 
     val top = steps.maxOf { average(it, it + MOMENT_WINDOW_STEPS) }
-    var best: Int? = null
-    var bestRise = SMALLEST_MOMENT_RISE
+    val rises = mutableListOf<Moment>()
+    val hits = mutableListOf<Moment>()
     for (at in steps) {
         val after = average(at, at + MOMENT_WINDOW_STEPS)
         if (after < top - NEAR_THE_TOP) continue
-        val before = maxOf(
-            average(at - MOMENT_WINDOW_STEPS, at), average(at - JUST_BEFORE_STEPS, at)
-        )
-        val rise = after - before
-        if (rise > bestRise) {
-            best = at
-            bestRise = rise
-        }
+        // Of two similar places, the later one and the one followed by stronger music is better.
+        val bonus = LATE_BONUS * at / raw.size - (top - after)
+        val justBefore = average(at - JUST_BEFORE_STEPS, at)
+        val rise = after - maxOf(average(at - MOMENT_WINDOW_STEPS, at), justBefore)
+        if (rise > SMALLEST_MOMENT_RISE) rises += Moment(at, rise, rise + bonus)
+
+        val usual = average(at - HIT_WINDOW_STEPS, at)
+        // The hit has to begin in this second, not in one of the next two.
+        if (justBefore < top - STRONG_BEFORE || raw[at] < usual + 1) continue
+        val hit = (at until at + HIT_STEPS).sumOf { (raw[it] - usual).coerceAtLeast(0.0) }
+        if (hit > SMALLEST_HIT) hits += Moment(at, hit, hit + bonus)
     }
-    return best?.let { it.toLong() * measures.stepMs }
+
+    val chosen = mutableListOf<Moment>()
+    fun addBest(from: List<Moment>) {
+        from.filter { new -> chosen.all { abs(it.at - new.at) >= MOMENTS_APART_STEPS } }
+            .maxByOrNull { it.score }
+            ?.let(chosen::add)
+    }
+    val riseFirst = (rises.maxByOrNull { it.score }?.size ?: 0.0) >= BIG_RISE
+    addBest(if (riseFirst) rises else hits)
+    addBest(if (riseFirst) hits else rises)
+    while (chosen.size < MOST_MOMENTS) {
+        val before = chosen.size
+        addBest(rises + hits)
+        if (chosen.size == before) break
+    }
+    return chosen.map { it.at.toLong() * measures.stepMs }
 }
+
+/** A step where the big moment may begin. A higher [score] is a better guess than others. */
+private class Moment(val at: Int, val size: Double, val score: Double)
 
 /** The energy of every step, 0 to 100, before smoothing. */
 private fun rawEnergy(measures: SongMeasures): DoubleArray {

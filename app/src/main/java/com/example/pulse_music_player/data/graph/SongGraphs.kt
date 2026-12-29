@@ -93,7 +93,35 @@ class SongGraphs(
     fun graph(trackId: Long): Flow<TrackGraph?> = dao.observe(trackId)
 
     /** Measures what is missing. Does nothing while that is already happening. */
-    fun start() = enqueue(ExistingWorkPolicy.KEEP)
+    fun start() {
+        scope.launch {
+            try {
+                refreshMoments()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(e)
+            }
+        }
+        enqueue(ExistingWorkPolicy.KEEP)
+    }
+
+    /**
+     * Suggests the big moments again from the stored graphs, because a new version of Pulse
+     * may choose better ones. Moments that the user chose or removed are left alone.
+     */
+    internal suspend fun refreshMoments() {
+        for (graph in dao.getAll()) {
+            val best = suggestMomentMs(graph.toMeasures())
+            database.withTransaction {
+                val track = database.trackDao().getById(graph.trackId) ?: return@withTransaction
+                val moment = best?.takeIf { it < track.durationMs }
+                if (!track.momentByUser && track.dropOffsetMs != moment) {
+                    database.trackDao().update(track.copy(dropOffsetMs = moment))
+                }
+            }
+        }
+    }
 
     /** For a tap on the button: does not wait for the system, and tries unreadable songs again. */
     fun startNow() {

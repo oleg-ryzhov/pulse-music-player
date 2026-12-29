@@ -20,6 +20,7 @@ import com.example.pulse_music_player.engine.mix.skip
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +49,11 @@ private const val BYTES_PER_SECOND = 40_000L
 sealed interface MixState {
     data object Idle : MixState
 
-    /** Listening to song [song] (from 1) of [songs] to find where it begins and ends. */
-    data class Checking(val song: Int, val songs: Int) : MixState
+    /**
+     * Listening to song [song] (from 1) of [songs] to find where it begins and ends. [share]
+     * is how much of all the songs together was heard, 0 to 1.
+     */
+    data class Checking(val song: Int, val songs: Int, val share: Float = 0f) : MixState
 
     /** [share] is 0 to 1. */
     data class Mixing(val share: Float) : MixState
@@ -188,17 +192,29 @@ class TestMixer(
     private suspend fun findAllEdges(songs: List<Track>): List<SongEdges> = coroutineScope {
         val turns = Semaphore((Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
         val finished = AtomicInteger()
+        val heard = AtomicLong()
+        val all = songs.sumOf { msToFrames(it.durationMs) }.coerceAtLeast(1)
+
+        /** Several songs report at once, so neither number may go back. */
+        fun show(song: Int, share: Float) = _state.update {
+            val old = it as? MixState.Checking
+            MixState.Checking(
+                maxOf(song, old?.song ?: 1), songs.size, maxOf(share, old?.share ?: 0f)
+            )
+        }
         songs.map { song ->
             async {
                 turns.withPermit {
-                    val edges = reading(song) { findEdges(song) { ensureActive() } }
-                        ?: throw UnreadableSong(song.title, null)
-                    val now = minOf(finished.incrementAndGet() + 1, songs.size)
-                    _state.update {
-                        // Two songs can finish together; the number must not go back.
-                        if (it is MixState.Checking && it.song > now) it
-                        else MixState.Checking(now, songs.size)
-                    }
+                    val edges = reading(song) {
+                        findEdges(song) { frames ->
+                            ensureActive()
+                            // In whole percents, so the screen is not redrawn for every block.
+                            // The phone's idea of a length can be too short, so never over 100.
+                            val percent = (heard.addAndGet(frames) * 100 / all).coerceAtMost(100)
+                            show(1, percent / 100f)
+                        }
+                    } ?: throw UnreadableSong(song.title, null)
+                    show(minOf(finished.incrementAndGet() + 1, songs.size), 0f)
                     edges
                 }
             }
@@ -218,14 +234,15 @@ class TestMixer(
         source
     }
 
-    private fun findEdges(song: Track, check: () -> Unit): SongEdges? =
+    /** [onHeard] gets the number of frames after every block. It may throw to stop. */
+    private fun findEdges(song: Track, onHeard: (Long) -> Unit): SongEdges? =
         openSong(context, Uri.parse(song.uri)).use { source ->
             val finder = EdgeFinder()
             val buffer = FloatArray(4096 * 2)
             do {
-                check()
                 val got = source.read(buffer, 4096)
                 finder.add(buffer, got)
+                onHeard(got.toLong())
             } while (got == 4096)
             finder.result()
         }

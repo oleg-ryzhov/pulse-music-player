@@ -1,5 +1,7 @@
 package com.example.pulse_music_player.engine.graph
 
+import kotlin.math.abs
+import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,6 +30,32 @@ class SongEnergyTest {
     @Test
     fun aShortHitIsNotTheMoment() {
         assertEquals(103_000L, suggestMomentMs(song(60 to 40, 3 to 255, 40 to 40, 60 to 220)))
+    }
+
+    /** Like Dream On: strong from 2:45, with one hard hit at 3:10 that is no rise. */
+    @Test
+    fun aHitInsideTheStrongPartIsSuggestedToo() {
+        val moments = suggestMomentsMs(
+            song(70 to 90, 20 to 170, 75 to 100, 25 to 200, 1 to 255, 60 to 200, 15 to 20)
+        )
+        assertEquals(165_000L, moments[0])
+        assertEquals(190_000L, moments[1])
+        assertTrue(moments.size <= MOST_MOMENTS)
+    }
+
+    @Test
+    fun suggestionsAreFewAndFarApart() {
+        val random = Random(5)
+        repeat(300) {
+            val parts = Array(random.nextInt(1, 12)) {
+                random.nextInt(1, 60) to random.nextInt(0, 256)
+            }
+            val moments = suggestMomentsMs(song(*parts))
+            assertTrue(moments.size <= MOST_MOMENTS)
+            for (i in moments.indices) for (j in 0 until i) {
+                assertTrue("$moments", abs(moments[i] - moments[j]) >= 15_000)
+            }
+        }
     }
 
     @Test

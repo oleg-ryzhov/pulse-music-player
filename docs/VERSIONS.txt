@@ -5,6 +5,18 @@ What changed in every version, newest first.
 The version number is shown in Android under Settings > Apps > Pulse.
 
 
+VERSION 1.6  (December 29, 2026, in progress)
+---------------------------------------------
+New
+- Pulse suggests up to three big moments for a song instead of one, best first.
+  Tap one in the song's details to use it.
+
+Better
+- A strong hit inside a part that is already loud also counts as a big moment,
+  not only a rise after a quiet part. Moments you chose yourself stay as they are.
+- The Mix test shows a progress bar while it checks the songs.
+
+
 VERSION 1.5  (December 28, 2026, in progress)
 ---------------------------------------------
 Main change: folders come first, and the whole app has a new look.
