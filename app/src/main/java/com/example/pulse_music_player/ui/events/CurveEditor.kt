@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -188,6 +190,24 @@ fun CurveEditor(
             )
         }
         CurveTimeAxis(durationMs)
+
+        Text("Start from a shape", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CurveTemplate.entries.forEach { template ->
+                AssistChip(
+                    onClick = {
+                        text = encodeCurve(template.curve(durationMs, pivot?.atOffsetMs))
+                        selected = null
+                        note = null
+                    },
+                    label = { Text(template.title) }
+                )
+            }
+        }
+        Text(
+            "Replaces the curve above, with its peak at the Pivot. You can change it afterwards.",
+            style = MaterialTheme.typography.bodySmall
+        )
 
         if (pivot == null) {
             OutlinedButton(onClick = { editingPivot = true }) { Text("Add Pivot") }

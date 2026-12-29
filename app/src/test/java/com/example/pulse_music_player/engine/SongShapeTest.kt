@@ -36,6 +36,14 @@ class SongShapeTest {
     }
 
     @Test
+    fun theEnergyOfAPartIsItsAverage() {
+        val shape = SongShape(1000, intArrayOf(10, 20, 60, 80), 0, 9_000, -14.0)
+        assertEquals(15, shape.energyBetween(0, 2_000))
+        assertEquals(70, shape.energyBetween(2_000, 9_000))
+        assertNull(shape.energyBetween(5_000, 9_000))
+    }
+
+    @Test
     fun aSilentSongHasNoShape() {
         assertNull(songShape(measures(100 to -60), null, 100_000))
         assertNull(songShape(measures(), null, 0))

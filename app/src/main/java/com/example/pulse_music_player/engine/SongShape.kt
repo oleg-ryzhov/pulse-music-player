@@ -10,6 +10,7 @@ import com.example.pulse_music_player.engine.mix.AUDIBLE_DB
 import com.example.pulse_music_player.engine.mix.FADED_DB
 import com.example.pulse_music_player.engine.mix.MAX_TAIL_MS
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * How a song sounds over time, as far as planning and mixing need it. Between [startMs] and
@@ -22,7 +23,13 @@ class SongShape(
     val startMs: Long,
     val endMs: Long,
     val loudnessDb: Double
-)
+) {
+    /** The usual energy of the part between two times in the song, or null when it is not known. */
+    fun energyBetween(fromMs: Long, toMs: Long): Int? {
+        val steps = (fromMs / stepMs).toInt() until ((toMs + stepMs - 1) / stepMs).toInt()
+        return steps.mapNotNull(energy::getOrNull).takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+    }
+}
 
 /**
  * Reads the shape from a stored song graph, so no song has to be listened to again. The rules

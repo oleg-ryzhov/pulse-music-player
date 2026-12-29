@@ -5,7 +5,7 @@ What changed in every version, newest first.
 The version number is shown in Android under Settings > Apps > Pulse.
 
 
-VERSION 1.6  (December 29, 2026, in progress)
+VERSION 1.6  (December 29, 2026)
 ---------------------------------------------
 Main change: at the Pivot, for example midnight, you hear a song's big moment.
 
@@ -19,6 +19,10 @@ New
   next to a song, then "Keep at this time" or "Put another song here".
 - The plan warns you when something does not fit, for example when the Pivot song
   has no big moment yet.
+- Three ready-made energy curves: Slow burn, Steady climb and Party all night. They
+  fit any length, with the peak at the Pivot. Tap "Edit energy and
+  Pivot" in an event.
+- The plan shows the measured energy of the part of each song that you will hear.
 - Pulse suggests up to three big moments for a song instead of one, best first.
   Tap one in the song's details to use it.
 - Create final mix, below the plan of an event, prepares the whole evening as
@@ -49,7 +53,7 @@ Better
 - Plans made with an older version should be made again: tap Regenerate.
 
 
-VERSION 1.5  (December 28, 2026, in progress)
+VERSION 1.5  (December 28, 2026)
 ---------------------------------------------
 Main change: folders come first, and the whole app has a new look.
 

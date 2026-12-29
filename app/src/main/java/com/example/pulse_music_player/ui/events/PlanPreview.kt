@@ -255,6 +255,9 @@ fun PlanPreview(
                 pivotAt?.takeIf { index == pivotPlace }?.let { "big moment at ${clock(it)}" },
                 "stays at this time".takeIf { fixed }
             )
+            // The user's own number counts first, then the graph of the part that is heard.
+            val energy = track?.energy ?: shown?.music?.shapes?.get(item.trackId)
+                ?.energyBetween(item.songStartMs, item.songStartMs + item.durationMs)
             // Tapping a song plays the place where it comes in, to judge the transition.
             val listen = goodMix?.takeIf { running == null && !mixing }
             ListItem(
@@ -268,7 +271,7 @@ fun PlanPreview(
                 supportingContent = {
                     Text(
                         "${formatOffset(item.durationMs)} · ${track?.artist ?: UNKNOWN_ARTIST} · " +
-                            (track?.energy?.let { "energy $it" } ?: "no energy set"),
+                            (energy?.let { "energy $it" } ?: "no energy set"),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
