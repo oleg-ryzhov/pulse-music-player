@@ -99,7 +99,6 @@ class PlayerController(context: Context) {
         }, ContextCompat.getMainExecutor(appContext))
     }
 
-    /** Replaces the queue with these tracks and starts at startIndex. */
     /** Set while an event plays. Other music would break its timing, so it is refused. */
     var eventRunning = false
 
@@ -112,6 +111,7 @@ class PlayerController(context: Context) {
         return eventRunning
     }
 
+    /** Replaces the queue with these tracks and starts at startIndex. */
     fun play(tracks: List<Track>, startIndex: Int = 0) = play(tracks, startIndex, order = null)
 
     /** [order] is the unshuffled order when [tracks] were shuffled. */
@@ -137,17 +137,19 @@ class PlayerController(context: Context) {
         }
     }
 
-    /** Plays these right after the current track. Starts them when nothing is queued. */
+    /** Plays these right after the current track. Starts them when no songs are queued. */
     fun playNext(tracks: List<Track>) = insert(tracks, afterCurrent = true)
 
-    /** Adds these to the end of the queue. Starts them when nothing is queued. */
+    /** Adds these to the end of the queue. Starts them when no songs are queued. */
     fun addToQueue(tracks: List<Track>) = insert(tracks, afterCurrent = false)
 
     private fun insert(tracks: List<Track>, afterCurrent: Boolean) {
         if (tracks.isEmpty() || refusedForEvent()) return
         val items = tracks.map { it.toMediaItem() }
         withController {
-            if (it.mediaItemCount == 0) {
+            // A whole evening is no part of a queue of songs, so a mix gives way to them.
+            val mix = it.currentMediaItem?.mediaId?.startsWith(MIX_ID) == true
+            if (it.mediaItemCount == 0 || mix) {
                 it.setMediaItems(items, 0, C.TIME_UNSET)
                 it.prepare()
                 it.play()
@@ -215,9 +217,9 @@ class PlayerController(context: Context) {
         if (!refusedForEvent()) playMix(mix, positionMs.coerceAtLeast(0))
     }
 
-    /** Empties the player if a mix is in it. A mix makes no sense in a queue of songs. */
-    fun removeMix() = withController {
-        if (it.currentMediaItem?.mediaId?.startsWith(MIX_ID) == true) it.clearMediaItems()
+    /** Empties the player if the mix of this event is in it. Another event may be playing its own. */
+    fun removeMix(eventId: Long) = withController {
+        if (it.currentMediaItem?.mediaId == MIX_ID + eventId) it.clearMediaItems()
     }
 
     /** What the player is doing right now, or null before it is connected. */

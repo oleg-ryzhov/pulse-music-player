@@ -2,6 +2,7 @@ package com.example.pulse_music_player.audio
 
 import android.content.Context
 import android.net.Uri
+import com.example.pulse_music_player.engine.graph.GRAPH_LIMIT_MS
 import com.example.pulse_music_player.engine.graph.GraphMeter
 import com.example.pulse_music_player.engine.graph.SongMeasures
 import com.example.pulse_music_player.engine.mix.MIX_RATE
@@ -13,8 +14,7 @@ import kotlinx.coroutines.withContext
 private const val PIECE_FRAMES = 4096
 private const val LOUDNESS_LIMIT_FRAMES = 10L * 60 * MIX_RATE
 
-/** Longer files are concerts or mixes. Their beginning is enough. */
-private const val GRAPH_LIMIT_FRAMES = 30L * 60 * MIX_RATE
+private const val GRAPH_LIMIT_FRAMES = GRAPH_LIMIT_MS / 1_000 * MIX_RATE
 
 /** What one pass through a song finds. [loudnessDb] is null when it is silent. */
 class MeasuredSong(val measures: SongMeasures, val loudnessDb: Double?)

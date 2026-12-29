@@ -143,7 +143,7 @@ class EventConductor(private val player: PlayerController) {
         job = null
         val event = _state.value
         if (event != null) player.setVolume(1f)
-        if (event?.mix != null) player.removeMix()
+        if (event?.mix != null) player.removeMix(event.eventId)
         _state.value = null
         player.eventRunning = false
     }

@@ -272,16 +272,25 @@ private class Planner(private val request: PlanRequest) {
         for (place in wanted) {
             val song = songs.firstOrNull { it.id == place.trackId } ?: continue
             if (song === pivotSong) continue
-            // Nothing may cover the way into the big moment, or the moment itself.
-            if (main != null && place.atMs in main.start - PLACED_APART_MS..pivot!!.atMs + AFTER_PIVOT_MS) {
-                continue
-            }
+            if (main != null && tooCloseToPivot(place.atMs, main, pivot!!.atMs)) continue
             val before = pieces.lastOrNull()
             if (before != null && place.atMs - before.start < PLACED_APART_MS) continue
             if (pieces.any { it.song === song }) continue
             pieces += Piece(song, overlap, place.atMs)
         }
         return (pieces + listOfNotNull(main)).sortedBy { it.start }
+    }
+
+    /**
+     * True when a song must not start at [timeMs] because of the Pivot song [main]. Nothing may
+     * cover the way into the big moment, or the moment itself. A song may follow sooner when
+     * the Pivot song is over, but then at once: a few seconds are too short for another song.
+     */
+    private fun tooCloseToPivot(timeMs: Long, main: Piece, pivotMs: Long): Boolean {
+        val over = main.start + main.space
+        if (timeMs < main.start - PLACED_APART_MS) return false
+        return timeMs < minOf(over, pivotMs + AFTER_PIVOT_MS) ||
+            timeMs in over + main.under + 1..over + overlap
     }
 
     /** One way to fill the event. Lower [cost] is better. */
@@ -297,7 +306,7 @@ private class Planner(private val request: PlanRequest) {
                 val gapStart = left?.let { it.start + it.space } ?: from
                 val gapEnd = right?.start ?: until
                 // A song that nearly reaches the next fixed one just plays on under it.
-                val enough = if (right == null) PLAN_TOLERANCE_MS else if (left == null) 0 else overlap
+                val enough = if (right == null) PLAN_TOLERANCE_MS else left?.under ?: 0
                 if (gapEnd - gapStart > enough) {
                     if (right == null) fillToTheEnd(gapStart, left) else fillUpTo(right, gapStart, left)
                 }

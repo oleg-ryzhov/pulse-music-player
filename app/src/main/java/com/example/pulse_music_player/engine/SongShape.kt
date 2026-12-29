@@ -1,6 +1,7 @@
 package com.example.pulse_music_player.engine
 
 import com.example.pulse_music_player.audio.trimmedLoudnessDb
+import com.example.pulse_music_player.engine.graph.GRAPH_LIMIT_MS
 import com.example.pulse_music_player.engine.graph.LOUDNESS_RANGE_DB
 import com.example.pulse_music_player.engine.graph.SongMeasures
 import com.example.pulse_music_player.engine.graph.energyGraph
@@ -28,9 +29,10 @@ class SongShape(
  * are those of [com.example.pulse_music_player.engine.mix.EdgeFinder], but in whole seconds.
  *
  * [energy] is the value the user set by hand, which moves the whole graph. Null when the song
- * is silent or was not measured.
+ * is silent or was not measured. [durationMs] is the length of the file: a very long one was
+ * only measured in part, and its music goes on after that.
  */
-fun songShape(measures: SongMeasures, energy: Int?): SongShape? {
+fun songShape(measures: SongMeasures, energy: Int?, durationMs: Long): SongShape? {
     val step = measures.stepMs
     val powers = measures.loudness.map { byte ->
         power((byte.toInt() and 0xFF) / 255.0 * LOUDNESS_RANGE_DB - LOUDNESS_RANGE_DB)
@@ -40,7 +42,12 @@ fun songShape(measures: SongMeasures, energy: Int?): SongShape? {
     if (first < 0) return null
     val heardEnd = powers.indexOfLast { it > power(AUDIBLE_DB) } + 1L
     val strongEnd = powers.indexOfLast { it > power(loudness - FADED_DB) } + 1L
-    val end = (strongEnd * step).coerceIn((heardEnd * step - MAX_TAIL_MS).coerceAtLeast(0), heardEnd * step)
+    val measuredMs = powers.size.toLong() * step
+    val end = if (measuredMs >= GRAPH_LIMIT_MS && durationMs > measuredMs) {
+        durationMs
+    } else {
+        (strongEnd * step).coerceIn((heardEnd * step - MAX_TAIL_MS).coerceAtLeast(0), heardEnd * step)
+    }
     val start = first.toLong() * step
     if (end <= start) return null
     val graph = energyGraph(measures)

@@ -40,6 +40,7 @@ class EventMixStore(private val folder: File) {
     /** The mix while it is being made. */
     fun unfinished(eventId: Long) = File(folder, "event-$eventId.part")
     private fun description(eventId: Long) = File(folder, "event-$eventId.json")
+    private fun newDescription(eventId: Long) = File(folder, "event-$eventId.json.new")
 
     /** Null when there is no mix, or when it is damaged. */
     fun read(eventId: Long): EventMix? = try {
@@ -79,7 +80,7 @@ class EventMixStore(private val folder: File) {
         val json = JSONObject().put("name", mix.name).put("length", mix.lengthMs)
             .put("songs", JSONArray(songs))
         mix.pivotAtMs?.let { json.put("pivot", it) }
-        val text = File(folder, "event-${mix.eventId}.json.new")
+        val text = newDescription(mix.eventId)
         text.writeText(json.toString())
         // Without its description a mix does not count. So a crash in between can never leave
         // new music with the old description.
@@ -94,5 +95,17 @@ class EventMixStore(private val folder: File) {
     fun delete(eventId: Long) {
         description(eventId).delete()
         audio(eventId).delete()
+        unfinished(eventId).delete()
+        newDescription(eventId).delete()
+    }
+
+    /**
+     * Deletes what is left of mixes that were stopped by Android or an empty battery. Such a
+     * file can be hundreds of megabytes. Only to be called while no mix is being made.
+     */
+    fun deleteUnfinished() {
+        folder.listFiles { _, name ->
+            name.startsWith("event-") && (name.endsWith(".part") || name.endsWith(".json.new"))
+        }?.forEach { it.delete() }
     }
 }

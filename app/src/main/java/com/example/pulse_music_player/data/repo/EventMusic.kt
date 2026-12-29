@@ -35,8 +35,11 @@ class EventMusic(
     private val pivot = details.pivot
     private val length = details.event.durationMs
 
-    /** Placed songs of an event that was made shorter may lie behind its end. */
-    private val placed = details.placed.filter { it.atMs < length }
+    /**
+     * Placed songs of an event that was made shorter may lie behind its end, and others may
+     * have been taken out of the playlist. They count again when that is undone.
+     */
+    private val placed = details.placed.filter { it.atMs < length && it.trackId in tracks }
 
     private val candidates = tracks.values.associate { track ->
         // A place chosen for this event only counts more than the song's own moment.
@@ -109,7 +112,7 @@ class EventMusicLoader(
         val shapes = HashMap<Long, SongShape>()
         for (graph in database.trackGraphDao().getAll()) {
             val track = tracks[graph.trackId] ?: continue
-            songShape(graph.toMeasures(), track.energy)?.let { shapes[track.id] = it }
+            songShape(graph.toMeasures(), track.energy, track.durationMs)?.let { shapes[track.id] = it }
         }
         EventMusic(details, tracks, shapes)
     }

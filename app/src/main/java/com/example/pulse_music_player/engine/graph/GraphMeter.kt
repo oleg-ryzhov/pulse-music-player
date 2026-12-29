@@ -12,6 +12,9 @@ const val ANALYSIS_VERSION = 1
 /** One value per second. */
 const val GRAPH_STEP_MS = 1_000
 
+/** Longer files are concerts or mixes. Only their beginning is measured. */
+const val GRAPH_LIMIT_MS = 30L * 60 * 1_000
+
 /** What was heard in a song, one byte (0 to 255) per step. See [GraphMeter] for the scales. */
 class SongMeasures(
     val stepMs: Int,

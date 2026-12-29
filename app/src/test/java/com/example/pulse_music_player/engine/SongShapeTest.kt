@@ -15,7 +15,7 @@ class SongShapeTest {
 
     @Test
     fun silenceAtBothEndsIsLeftOut() {
-        val shape = songShape(measures(3 to -60, 100 to -12, 5 to -60), null)!!
+        val shape = songShape(measures(3 to -60, 100 to -12, 5 to -60), null, 108_000)!!
         assertEquals(3_000L, shape.startMs)
         assertEquals(103_000L, shape.endMs)
         assertEquals(-12.0, shape.loudnessDb, 0.5)
@@ -24,19 +24,26 @@ class SongShapeTest {
 
     @Test
     fun aLongFadeCountsAsTheEndButOnlyForTwentySeconds() {
-        assertEquals(100_000L, songShape(measures(100 to -12, 15 to -40), null)!!.endMs)
-        assertEquals(130_000L, songShape(measures(100 to -12, 50 to -40), null)!!.endMs)
+        assertEquals(100_000L, songShape(measures(100 to -12, 15 to -40), null, 115_000)!!.endMs)
+        assertEquals(130_000L, songShape(measures(100 to -12, 50 to -40), null, 150_000)!!.endMs)
+    }
+
+    @Test
+    fun aVeryLongSongGoesOnAfterThePartThatWasMeasured() {
+        assertEquals(3_600_000L, songShape(measures(1800 to -12), null, 3_600_000)!!.endMs)
+        // Here the length in the file is simply wrong.
+        assertEquals(1_000_000L, songShape(measures(1000 to -12), null, 3_600_000)!!.endMs)
     }
 
     @Test
     fun aSilentSongHasNoShape() {
-        assertNull(songShape(measures(100 to -60), null))
-        assertNull(songShape(measures(), null))
+        assertNull(songShape(measures(100 to -60), null, 100_000))
+        assertNull(songShape(measures(), null, 0))
     }
 
     @Test
     fun theUsersEnergyMovesTheGraph() {
         val song = measures(50 to -30, 50 to -10)
-        assertEquals(80.0, songShape(song, 80)!!.energy.average(), 5.0)
+        assertEquals(80.0, songShape(song, 80, 100_000)!!.energy.average(), 5.0)
     }
 }

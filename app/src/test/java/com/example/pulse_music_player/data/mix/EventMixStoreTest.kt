@@ -48,6 +48,21 @@ class EventMixStoreTest {
     }
 
     @Test
+    fun nothingIsLeftOfAnInterruptedMix() {
+        val store = EventMixStore(temp.root)
+        store.unfinished(3).writeText("half")
+        store.delete(3)
+        assertEquals(0, temp.root.list()!!.size)
+
+        store.unfinished(3).writeText("music")
+        store.finish(mix(store))
+        store.unfinished(4).writeText("half")
+        temp.newFile("event-3.json.new")
+        store.deleteUnfinished()
+        assertEquals(setOf("event-3.m4a", "event-3.json"), temp.root.list()!!.toSet())
+    }
+
+    @Test
     fun musicWithoutADescriptionOrWithADamagedOneDoesNotCount() {
         val store = EventMixStore(temp.root)
         store.audio(3).writeText("music")

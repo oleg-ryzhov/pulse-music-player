@@ -155,6 +155,18 @@ fun PlanPreview(
                             warningText(warning) { shown.music.tracks[it]?.title ?: "A song" },
                             color = MaterialTheme.colorScheme.error
                         )
+                        // The song is not in the list below, so its menu can't be used for this.
+                        if (warning is PlanWarning.PlacedLeftOut && running == null) {
+                            OutlinedButton(
+                                onClick = {
+                                    savePlaced(
+                                        placed.filterNot { it.trackId == warning.trackId },
+                                        replan = false
+                                    )
+                                },
+                                enabled = !busy
+                            ) { Text("Let Pulse choose the time") }
+                        }
                     }
                     if (shown.music.unmeasured > 0) {
                         Text(
@@ -210,7 +222,7 @@ fun PlanPreview(
                         upToDate = goodMix != null,
                         enabled = !busy,
                         onCreate = {
-                            player.removeMix()
+                            player.removeMix(event.id)
                             mixer.start(shown.music, shown.plan)
                         },
                         onPlayOld = {
@@ -223,7 +235,7 @@ fun PlanPreview(
                             }
                         },
                         onDelete = {
-                            player.removeMix()
+                            player.removeMix(event.id)
                             scope.launch {
                                 mixer.delete(event.id).join()
                                 mix = mixer.find(event.id)

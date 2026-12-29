@@ -114,6 +114,33 @@ class PivotPlannerTest {
     }
 
     @Test
+    fun aSongCanBeKeptRightAfterAPivotSongThatEndsSoon() {
+        val at = 20 * MINUTE
+        for (left in listOf(5, 20, 26, 33, 60)) {
+            // The Pivot song goes on for [left] seconds after its big moment.
+            val main = song(100, IntArray(200) { 60 }, moment = (200L - left) * 1000)
+            val pool = (1L..20L).map { flatSong(it, 50) } + main
+            fun plan(placed: List<Placement>) = planEvent(
+                PlanRequest(
+                    pool, flat, 40 * MINUTE, 3, PivotAim(at, 100), placed, overlapMs = OVERLAP
+                )
+            )
+            val first = plan(emptyList()).tracks
+            val next = first[first.indexOfFirst { it.trackId == 100L } + 1]
+            val kept = Placement(next.trackId, next.startOffsetMs)
+            assertTrue("$left s", plan(listOf(kept)).tracks.any {
+                it.trackId == kept.trackId && it.startOffsetMs == kept.atMs
+            })
+            for (later in 0..60) {
+                val tracks = plan(listOf(Placement(1, at + later * 1000))).tracks
+                val item = tracks.first { it.trackId == 100L }
+                // Nothing may be planned after the end of the song: that would be silence.
+                assertTrue("$left s, $later s", item.songStartMs + item.durationMs <= 200_000)
+            }
+        }
+    }
+
+    @Test
     fun aSongCutShortByAnotherPlacedSongIsReported() {
         val pool = (1L..20L).map { flatSong(it, 50) }
         val plan = planEvent(

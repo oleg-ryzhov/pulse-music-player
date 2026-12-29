@@ -47,6 +47,7 @@ class EventMixer(private val context: Context, private val report: (Throwable) -
 
     // Not in the backup: a mix is hundreds of megabytes and can be made again.
     private val store = EventMixStore(File(context.noBackupFilesDir, "mixes"))
+    private val cleaning = scope.launch(Dispatchers.IO) { store.deleteUnfinished() }
     private val _state = MutableStateFlow<EventMixState>(EventMixState.Idle)
     val state: StateFlow<EventMixState> = _state.asStateFlow()
 
@@ -60,6 +61,7 @@ class EventMixer(private val context: Context, private val report: (Throwable) -
         _state.value = EventMixState.Working(eventId, checking = true, 0f)
         job = scope.launch {
             _state.value = try {
+                cleaning.join()
                 withContext(Dispatchers.Default) { make(music, plan) { ensureActive() } }
                 EventMixState.Idle
             } catch (e: CancellationException) {
