@@ -9,6 +9,24 @@ const val MAX_EVENT_DURATION_MS = 24 * 60 * 60_000L
 /** One point of the energy curve: how energetic the music should be at this time. */
 data class EnergyPoint(val offsetMs: Long, val energy: Int)
 
+/** From a low to a high energy, both 0 to 100. */
+data class EnergyRange(val low: Int, val high: Int)
+
+/** From the lowest to the highest point of a curve. */
+fun rangeOf(curve: List<EnergyPoint>): EnergyRange =
+    if (curve.isEmpty()) EnergyRange(0, 100)
+    else EnergyRange(curve.minOf { it.energy }, curve.maxOf { it.energy })
+
+/** Keeps a range as text, for storing it and across a rotation. */
+fun encodeRange(range: EnergyRange): String = "${range.low}-${range.high}"
+
+/** The reverse of [encodeRange]. Null when the text is not a range. */
+fun decodeRange(text: String): EnergyRange? {
+    val numbers = text.split("-").map { it.toIntOrNull() ?: return null }
+    if (numbers.size != 2 || numbers.any { it !in 0..100 } || numbers[0] > numbers[1]) return null
+    return EnergyRange(numbers[0], numbers[1])
+}
+
 /** Trims and collapses spaces. Returns null when nothing is left. */
 fun cleanEventName(raw: String): String? =
     raw.trim().replace(Regex("\\s+"), " ").take(MAX_EVENT_NAME).trim().ifEmpty { null }

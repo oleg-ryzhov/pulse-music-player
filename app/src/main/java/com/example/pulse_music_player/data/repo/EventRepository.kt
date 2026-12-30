@@ -19,15 +19,21 @@ data class EventDetails(
     val pivot: Pivot?,
     val plan: List<PlanItem>,
     /** Songs the user gave a fixed time. */
-    val placed: List<Placement> = emptyList()
+    val placed: List<Placement> = emptyList(),
+    /** Where a relative graph lands. Null when the curve's numbers count as they are. */
+    val relative: EnergyRange? = null
 )
 
 /**
  * Event reads and writes. A stored plan is deleted when something it was built from
- * changes (duration, pool, curve or Pivot), so an out-of-date plan is never played.
+ * changes (duration, pool, curve, relative graph or Pivot), so an out-of-date plan is never played.
  * Renaming or moving the start time keeps it, because plan times count from the start.
  */
-class EventRepository(private val database: PulseDatabase) {
+class EventRepository(
+    private val database: PulseDatabase,
+    /** Only tests go without it. */
+    private val relativeGraphs: RelativeGraphStore? = null
+) {
     private val dao = database.eventDao()
     private val playlistDao = database.playlistDao()
     private val trackDao = database.trackDao()
@@ -44,7 +50,7 @@ class EventRepository(private val database: PulseDatabase) {
             plan = dao.planItems(eventId),
             placed = dao.placedSongs(eventId).map { Placement(it.trackId, it.atOffsetMs) }
         )
-    }
+    }?.copy(relative = relativeGraphs?.load(eventId))
 
     /** Returns the new id, or null when the name or duration is not acceptable. */
     suspend fun create(
@@ -90,10 +96,21 @@ class EventRepository(private val database: PulseDatabase) {
     }
 
     /** The database removes the event's curve, Pivot and plan with it. */
-    suspend fun delete(eventId: Long) = write {
-        dao.getById(eventId)?.let { dao.delete(it) }
+    suspend fun delete(eventId: Long) = withContext(NonCancellable) {
+        write { dao.getById(eventId)?.let { dao.delete(it) } }
+        relativeGraphs?.save(eventId, null)
         Unit
     }
+
+    /** Null turns the relative graph off. False when it could not be saved. */
+    suspend fun saveRelative(eventId: Long, range: EnergyRange?): Boolean =
+        withContext(NonCancellable) {
+            val store = relativeGraphs ?: return@withContext false
+            if (store.load(eventId) == range) return@withContext true
+            // The plan goes first, so that an old plan can never stay with the new setting.
+            write { dao.deletePlan(eventId) }
+            store.save(eventId, range)
+        }
 
     /** Replaces the whole curve. False for an empty curve or a missing event. */
     suspend fun saveCurve(eventId: Long, points: List<EnergyPoint>): Boolean = write {

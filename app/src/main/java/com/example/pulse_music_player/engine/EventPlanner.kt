@@ -8,6 +8,9 @@ import kotlin.random.Random
 /** A plan may stop this much before the event ends and still count as covering it. */
 const val PLAN_TOLERANCE_MS = 5_000L
 
+/** When this much music or less is missing, the event starts later instead of ending early. */
+const val LATEST_START_MS = 30_000L
+
 /** Different plans tried for one request. The best one is kept. */
 private const val ATTEMPTS = 40
 
@@ -58,6 +61,9 @@ sealed interface PlanWarning {
 
     /** Every track is used once and the event is not over yet. */
     data class PoolTooSmall(val coveredMs: Long, val eventMs: Long) : PlanWarning
+
+    /** A little music is missing, so the first song starts [lateMs] after the event does. */
+    data class StartsLate(val lateMs: Long) : PlanWarning
 
     /** How many times the same artist plays twice in a row. */
     data class ArtistRepeats(val count: Int) : PlanWarning
@@ -194,6 +200,13 @@ private class Planner(private val request: PlanRequest) {
     private val curve = IntArray(((until - from).coerceAtLeast(0) / CURVE_STEP_MS + 1).toInt()) {
         energyAt(request.curve, from + it * CURVE_STEP_MS)
     }
+
+    /**
+     * True when all songs together are only a little too short for the whole event. The rest
+     * of a running event never waits: that would be a silence in the middle.
+     */
+    private val nearlyEnough = from == 0L && request.alreadyUsed.isEmpty() &&
+        until - songs.sumOf { Piece(it, overlap).space } in 1..LATEST_START_MS + overlap
 
     private fun curveAt(timeMs: Long) =
         curve[((timeMs - from) / CURVE_STEP_MS).toInt().coerceIn(0, curve.lastIndex)]
@@ -347,19 +360,24 @@ private class Planner(private val request: PlanRequest) {
             }
             val artists = listOf(request.artistBefore) + pieces.map { it.song.artist }
             val sameTwice = artists.zipWithNext().count { (a, b) -> sameArtist(a, b) }
-            misfits / maxOf(time, 1) + (if (joins.isEmpty()) 0.0 else 0.15 * joins.average()) +
+            // With just too little music, the attempts that leave the least silence are better.
+            val silent = if (nearlyEnough) (until - from - time) / 10_000.0 else 0.0
+            silent + misfits / maxOf(time, 1) + (if (joins.isEmpty()) 0.0 else 0.15 * joins.average()) +
                 cuts / 10 + 4 * sameTwice + 6 * repeated
         }
 
         /**
          * Chooses the songs before [right] backwards, so that every one of them ends where the
-         * next begins, and then takes off what sticks out at [gapStart].
+         * next begins, and then takes off what sticks out at [gapStart]. The event may start a
+         * little late when songs are missing. The time of [right] never changes.
          */
         private fun fillUpTo(right: Piece, gapStart: Long, left: Piece?) {
             val chosen = ArrayDeque<Piece>()
             var time = right.start
             var after = right.song
             while (time > gapStart) {
+                val mayWait = left == null && from == 0L && time - gapStart <= LATEST_START_MS
+                if (mayWait && (nearlyEnough || songs.all { it.id in used })) break
                 val song = choose(after, repeats = true) { song ->
                     val space = Piece(song, overlap).space
                     misfit(song, song.start, maxOf(time - space, from - song.length), time)
@@ -370,7 +388,7 @@ private class Planner(private val request: PlanRequest) {
                 after = song
             }
             cutOff(chosen, gapStart - time, opening = left == null, closing = false)
-            place(chosen, gapStart)
+            place(chosen, maxOf(time, gapStart))
         }
 
         /** Chooses songs until the event ends. The last one may be cut off by the end. */
@@ -388,7 +406,12 @@ private class Planner(private val request: PlanRequest) {
                 before = song
             }
             cutOff(chosen, time - until, opening = false, closing = true)
-            place(chosen, gapStart)
+            // Nothing follows the last song, so all of it is heard.
+            val missing = until - time - (chosen.lastOrNull()?.under ?: 0)
+            // Without a song at a fixed time everything can move: start late, end on time.
+            val late = left == null && from == 0L && chosen.isNotEmpty() &&
+                missing in PLAN_TOLERANCE_MS + 1..LATEST_START_MS
+            place(chosen, if (late) gapStart + missing else gapStart)
         }
 
         private fun place(chosen: List<Piece>, gapStart: Long) {

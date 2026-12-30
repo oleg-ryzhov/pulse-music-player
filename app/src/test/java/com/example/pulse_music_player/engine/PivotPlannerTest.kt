@@ -42,7 +42,9 @@ class PivotPlannerTest {
 
     /** Every plan has to pass this, whatever it was made from. */
     private fun assertSound(plan: Plan, pool: List<Candidate>, from: Long, until: Long, info: String) {
-        var time = from
+        // Only the start of a whole event may be late.
+        var time = if (from == 0L) plan.tracks.firstOrNull()?.startOffsetMs ?: 0 else from
+        assertTrue(info, time - from in 0..LATEST_START_MS)
         var under = 0L
         for ((index, item) in plan.tracks.withIndex()) {
             val song = pool.first { it.trackId == item.trackId }
@@ -54,6 +56,20 @@ class PivotPlannerTest {
             time += item.durationMs
         }
         assertTrue(info, time <= until)
+    }
+
+    @Test
+    fun aLateStartDoesNotMoveThePivot() {
+        // 20 seconds are missing before the Pivot song, and there is no other song.
+        val pool = listOf(
+            flatSong(1, 50), song(2, IntArray(200) { 50 }, moment = 100_000)
+        )
+        val plan = planEvent(PlanRequest(pool, flat, 420_000, 1, PivotAim(320_000, 2)))
+
+        assertEquals(listOf(1L, 2L), plan.tracks.map { it.trackId })
+        assertEquals(20_000L, plan.tracks.first().startOffsetMs)
+        assertEquals(320_000L, plan.tracks.last().heardAt(100_000))
+        assertEquals(listOf(PlanWarning.StartsLate(20_000)), plan.warnings)
     }
 
     @Test

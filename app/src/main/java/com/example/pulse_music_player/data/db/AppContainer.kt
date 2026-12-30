@@ -20,6 +20,7 @@ import com.example.pulse_music_player.data.repo.EventMusicLoader
 import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.LibraryRepository
 import com.example.pulse_music_player.data.repo.PlaylistRepository
+import com.example.pulse_music_player.data.repo.RelativeGraphStore
 import com.example.pulse_music_player.data.repo.TagRepository
 import com.example.pulse_music_player.data.scan.MediaScanner
 import com.example.pulse_music_player.diagnostics.ErrorLog
@@ -93,7 +94,9 @@ class AppContainer(context: Context) {
 
     val playlistRepository: PlaylistRepository by lazy { PlaylistRepository(database) }
 
-    val eventRepository: EventRepository by lazy { EventRepository(database) }
+    val eventRepository: EventRepository by lazy {
+        EventRepository(database, RelativeGraphStore(appContext))
+    }
 
     val eventMusic: EventMusicLoader by lazy {
         EventMusicLoader(database, eventRepository, playlistRepository)

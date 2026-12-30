@@ -186,7 +186,10 @@ fun PlanPreview(
                     val joining = start != null && now in start..(start + event.durationMs)
                     // Mixing keeps the phone busy, and a finished mix would replace the playing one.
                     Button(
-                        onClick = { startAt(if (joining) start!! else now, goodMix) },
+                        // The time of the tap: this screen may have been open for a while.
+                        onClick = {
+                            startAt(if (joining) start!! else System.currentTimeMillis(), goodMix)
+                        },
                         enabled = !mixing
                     ) {
                         Text(if (joining) "Join live" else "Start now")
@@ -197,7 +200,8 @@ fun PlanPreview(
                     shown.music.details.pivot?.let { pivot ->
                         OutlinedButton(
                             onClick = {
-                                startAt(now - (pivot.atOffsetMs - 90_000).coerceAtLeast(0), goodMix)
+                                val early = (pivot.atOffsetMs - 90_000).coerceAtLeast(0)
+                                startAt(System.currentTimeMillis() - early, goodMix)
                             },
                             enabled = !mixing
                         ) { Text("Rehearse the Pivot (starts 90 s before)") }
@@ -321,6 +325,9 @@ private fun warningText(warning: PlanWarning, title: (Long) -> String): String =
     PlanWarning.NoTracks -> "The playlist has no playable songs."
     is PlanWarning.PoolTooSmall ->
         "Not enough music: ${formatOffset(warning.coveredMs)} of ${formatOffset(warning.eventMs)}."
+    is PlanWarning.StartsLate ->
+        "Not enough music: the first song starts ${(warning.lateMs + 999) / 1000} s after the event. " +
+            "Add a song to the playlist and tap Regenerate to start on time."
     is PlanWarning.ArtistRepeats -> "The same artist plays twice in a row ${warning.count} time(s)."
     is PlanWarning.PivotWithoutMoment ->
         "${title(warning.trackId)} plays at the Pivot but has no big moment. " +

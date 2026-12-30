@@ -30,7 +30,9 @@ fun checkPlan(
     if (rows.isEmpty()) return listOf(PlanWarning.NoTracks)
     val covered = rows.last().let { it.startOffsetMs + it.durationMs }
     val repeats = rows.zipWithNext().count { (a, b) -> sameArtist(a.artist, b.artist) }
+    val late = rows.first().startOffsetMs
     return buildList {
+        if (late > 0) add(PlanWarning.StartsLate(late))
         if (pivotAtMs != null) pivotWarning(rows, pivotAtMs)?.let { add(it) }
         for (place in placed) {
             val index = rows.indexOfFirst {
@@ -47,7 +49,7 @@ fun checkPlan(
                 add(PlanWarning.PlacedCut(place.trackId, row.songEndMs - heardTo))
             }
         }
-        if (eventMs - covered > PLAN_TOLERANCE_MS) add(PlanWarning.PoolTooSmall(covered, eventMs))
+        if (eventMs - covered > PLAN_TOLERANCE_MS) add(PlanWarning.PoolTooSmall(covered - late, eventMs))
         if (repeats > 0) add(PlanWarning.ArtistRepeats(repeats))
     }
 }
@@ -65,14 +67,15 @@ private fun pivotWarning(rows: List<PlanRow>, atMs: Long): PlanWarning? {
 fun pivotIndex(starts: List<Long>, lengths: List<Long>, atMs: Long): Int =
     spotAt(starts, lengths, atMs)?.index ?: -1
 
-/** False when a track has left the pool or left a hole in the plan. */
+/** False when a track has left the pool or left a hole in the plan. A late start is no hole. */
 fun planStillFits(
     trackIds: List<Long>,
     rows: List<PlanRow>,
     poolIds: Set<Long>
 ): Boolean {
     if (rows.isEmpty() || !poolIds.containsAll(trackIds)) return false
-    var time = 0L
+    var time = rows.first().startOffsetMs
+    if (time !in 0..LATEST_START_MS) return false
     for (row in rows) {
         if (row.startOffsetMs != time) return false
         time += row.durationMs

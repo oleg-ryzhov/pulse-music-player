@@ -74,6 +74,11 @@ only: if you press "Search online" while cleaning up song names, it sends those 
   moment is heard exactly then. The user chooses the song, or Pulse finds one.
 - The other songs follow the curve by their energy graphs. A song that has to be shortened is cut
   where the music is quiet or falls. A song can also be given a fixed time.
+- When the playlist is up to 30 seconds too short, the plan warns and the event starts that much later. The
+  Pivot keeps its time.
+- With **Relative graph** on, only the shape of the curve counts. It is stretched over the energies the
+  playlist really has, and a slider chooses which part of them it uses. This setting is stored on the
+  phone only and is not part of the library export.
 - Three ready-made curves (Slow burn, Steady climb, Party all night) fit any length, with their peak at
   the Pivot. They can be changed afterwards.
 - The plan can be previewed. During the event Pulse can join at the right place, skip, pause and

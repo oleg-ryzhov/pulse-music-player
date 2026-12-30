@@ -80,6 +80,9 @@ class EventConductor(private val player: PlayerController) {
     private var planning = false
     private var settleUntil = 0L
 
+    /** The first song plays without sound until its time comes. */
+    private var silent = false
+
     fun start(event: LiveEvent, planRest: suspend (Replan) -> List<PlannedTrack>) {
         stop()
         replan = planRest
@@ -87,9 +90,9 @@ class EventConductor(private val player: PlayerController) {
         job = scope.launch { run() }
     }
 
-    /** Not possible in a mix, which is one piece of music. */
+    /** Not possible in a mix, which is one piece of music, or before the music has started. */
     fun skip() {
-        if (_state.value?.mix == null) player.next()
+        if (_state.value?.mix == null && !silent) player.next()
     }
 
     /**
@@ -143,6 +146,7 @@ class EventConductor(private val player: PlayerController) {
         job = null
         val event = _state.value
         if (event != null) player.setVolume(1f)
+        silent = false
         if (event?.mix != null) player.removeMix(event.eventId)
         _state.value = null
         player.eventRunning = false
@@ -158,15 +162,26 @@ class EventConductor(private val player: PlayerController) {
             _state.value = event
             return true
         }
-        val spot = spotAt(
+        val waiting = isWaiting(event, time)
+        val spot = if (waiting) Spot(0, 0) else spotAt(
             event.plan.map { it.startOffsetMs }, event.plan.map { it.durationMs }, time
         ) ?: return false
         if (event.plan.any { it.trackId !in event.tracks }) return false
+        silent = waiting
+        if (waiting) player.setVolume(0f)
         player.playClipped(event.clips(), spot.index, spot.positionMs)
         player.eventRunning = true
         _state.value = event
         return true
     }
+
+    /**
+     * True before the first song of a plan that starts late. The song already plays then, but
+     * without sound: Android could refuse to start the music later, with the screen off. A mix
+     * has the silence in its file.
+     */
+    private fun isWaiting(event: LiveEvent, time: Long) =
+        event.mix == null && time < (event.plan.firstOrNull()?.startOffsetMs ?: 0)
 
     private suspend fun run() {
         settleUntil = System.currentTimeMillis() + 2_000
@@ -176,7 +191,10 @@ class EventConductor(private val player: PlayerController) {
             val event = _state.value ?: return
             val now = System.currentTimeMillis()
             val time = now - event.anchorMs
-            val spot = if (event.mix != null) {
+            val waiting = isWaiting(event, time)
+            val spot = if (waiting) {
+                Spot(0, 0)
+            } else if (event.mix != null) {
                 Spot(0, time).takeIf { time < event.mix.lengthMs }
             } else {
                 spotAt(event.plan.map { it.startOffsetMs }, event.plan.map { it.durationMs }, time)
@@ -205,7 +223,16 @@ class EventConductor(private val player: PlayerController) {
                 return
             }
             if (event.paused != snapshot.paused) _state.value = event.copy(paused = snapshot.paused)
-            if (!snapshot.playing) continue
+            if (waiting || !snapshot.playing) continue
+            if (silent) {
+                // Back to the beginning first, and only then with sound.
+                silent = false
+                player.seekToSpot(spot.index, spot.positionMs)
+                player.setVolume(1f)
+                volume = 1f
+                settleUntil = now + 1_500
+                continue
+            }
             val toPivot = event.pivotAtMs?.let { at ->
                 if (time in at..at + 1_000) 0L else at - time
             }

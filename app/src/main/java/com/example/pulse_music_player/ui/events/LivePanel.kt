@@ -47,6 +47,12 @@ fun LivePanel(live: LiveEvent, conductor: EventConductor, player: PlayerControll
             formatOffset((pivot ?: live.durationMs) - time + 999),
             style = MaterialTheme.typography.displayMedium
         )
+        if (index < 0) live.plan.firstOrNull()?.let {
+            Text(
+                "Not enough music, so it starts in ${(it.startOffsetMs - time + 999) / 1000} s",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
         live.plan.getOrNull(index)?.let {
             Text("Now: ${live.title(it.trackId)}", style = MaterialTheme.typography.titleMedium)
         }

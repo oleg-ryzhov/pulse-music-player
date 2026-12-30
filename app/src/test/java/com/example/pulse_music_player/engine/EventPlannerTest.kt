@@ -62,6 +62,25 @@ class EventPlannerTest {
     }
 
     @Test
+    fun startsLaterWhenALittleMusicIsMissing() {
+        val pool = listOf(track(1, 50), track(2, 50))
+        val plan = plan(pool, flat, 6 * minute + 30_000, 1)
+
+        assertEquals(listOf(30_000L, 3 * minute + 30_000), plan.tracks.map { it.startOffsetMs })
+        assertEquals(listOf(PlanWarning.StartsLate(30_000)), plan.warnings)
+        // With more missing, it starts on time and ends early.
+        assertEquals(0L, plan(pool, flat, 6 * minute + 31_000, 1).tracks.first().startOffsetMs)
+    }
+
+    @Test
+    fun theRestOfARunningEventNeverWaits() {
+        val plan = planEvent(
+            PlanRequest(listOf(track(1, 50)), flat, 5 * minute, 1, fromMs = 2 * minute - 20_000)
+        )
+        assertEquals(2 * minute - 20_000, plan.tracks.first().startOffsetMs)
+    }
+
+    @Test
     fun keepsArtistsApart() {
         val pool = listOf(track(1, 50, "A"), track(2, 50, "A"), track(3, 90, "B"), track(4, 10, "C"))
         val plan = plan(pool, flat, 9 * minute, 1)

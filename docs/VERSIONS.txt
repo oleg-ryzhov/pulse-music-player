@@ -5,6 +5,34 @@ What changed in every version, newest first.
 The version number is shown in Android under Settings > Apps > Pulse.
 
 
+VERSION 1.6.1  (December 30, 2026)
+---------------------------------------------
+Main change: an event's graph can show only a shape, without fixed energy numbers.
+
+New
+- "Relative graph", a switch under the graph of an event. When it is on, calm and
+  energetic are measured against the songs in the event's playlist. A slow decline
+  then sounds like a decline, even when all the songs are energetic.
+- With the slider below it you choose where the graph lands, from the calmest songs
+  of the playlist to the most energetic ones. The lowest point of the graph lands at
+  the left handle and the highest point at the right one.
+- If the playlist is up to 30 seconds too short, the event starts that much later
+  instead of ending early, and the plan warns you. The Pivot keeps its exact time.
+  Add a song and tap Regenerate to start on time.
+
+Fixed
+- "Start now" and "Rehearse the Pivot" count from the moment you tap. Before, an event
+  began part of the way in when its plan had been open on the screen for a while.
+
+Good to know
+- With a Pivot or a song at a fixed time, only the music before it can start later.
+  The event can still end early, and the plan says so.
+- Switching it on or off, or moving the slider, makes a new plan. Create the final
+  mix again after that.
+- The export of your library data does not contain this setting. After a restore,
+  switch it on again.
+
+
 VERSION 1.6  (December 29, 2026)
 ---------------------------------------------
 Main change: at the Pivot, for example midnight, you hear a song's big moment.

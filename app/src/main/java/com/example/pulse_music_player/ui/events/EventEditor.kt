@@ -46,7 +46,10 @@ import com.example.pulse_music_player.data.repo.EventRepository
 import com.example.pulse_music_player.data.repo.MAX_EVENT_NAME
 import com.example.pulse_music_player.data.repo.PlaylistRepository
 import com.example.pulse_music_player.data.repo.cleanEventName
+import com.example.pulse_music_player.data.repo.decodeRange
 import com.example.pulse_music_player.data.repo.defaultCurve
+import com.example.pulse_music_player.data.repo.encodeRange
+import com.example.pulse_music_player.data.repo.rangeOf
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
@@ -84,6 +87,10 @@ fun EventEditor(
     var editingCurve by rememberSaveable { mutableStateOf(false) }
     // The Pivot as text: null until loaded, empty when the event has none. Edits stay here until Save.
     var pivotText by rememberSaveable { mutableStateOf<String?>(null) }
+    // Where a relative graph lands, as text: null until loaded, empty when it is off.
+    var relativeText by rememberSaveable { mutableStateOf(if (event == null) "" else null) }
+    // A new event that was stored although something after it failed. Saving again must not add another.
+    var createdId by rememberSaveable { mutableStateOf<Long?>(null) }
     // The tracks of the chosen playlist: null while loading or when there is no playlist.
     var poolTracks by remember { mutableStateOf<List<Track>?>(null) }
     val scope = rememberCoroutineScope()
@@ -94,11 +101,12 @@ fun EventEditor(
     val pool = playlists.firstOrNull { it.id == poolId }
 
     LaunchedEffect(event?.id) {
-        if (event != null && (curveText == null || pivotText == null)) {
+        if (event != null && (curveText == null || pivotText == null || relativeText == null)) {
             val details = repository.load(event.id)
             if (details != null) {
                 if (curveText == null) curveText = encodeCurve(details.curve)
                 if (pivotText == null) pivotText = details.pivot?.let { encodePivot(it) } ?: ""
+                if (relativeText == null) relativeText = details.relative?.let(::encodeRange) ?: ""
             } else {
                 loadFailed = true
             }
@@ -117,10 +125,12 @@ fun EventEditor(
     val pivotState = pivotText
     val eventId = event?.id ?: 0L
     val pivot = if (!pivotState.isNullOrEmpty()) decodePivot(pivotState, eventId) else null
+    val relative = relativeText?.let(::decodeRange)
     val pivotProblemText =
         if (pivot != null && duration != null) pivotProblem(pivot.atOffsetMs, duration) else null
-    // Until the curve and Pivot are loaded, Save would skip them, so it waits (unless loading failed).
-    val loadSettled = event == null || (curveText != null && pivotText != null) || loadFailed
+    // Until these are loaded, Save would skip them, so it waits (unless loading failed).
+    val loadSettled = event == null || loadFailed ||
+        (curveText != null && pivotText != null && relativeText != null)
     val showingCurveEditor =
         editingCurve && duration != null && (event == null || curveBeingEdited != null)
 
@@ -131,15 +141,20 @@ fun EventEditor(
         val newDuration = duration ?: return
         val editedCurve = curveText
         val editedPivot = pivotText
+        val editedRelative = relativeText
         saving = true
         scope.launch {
-            val id = event?.id ?: repository.create(name, newDuration, startAt, poolId)
-            val updated = event == null || repository.update(
-                event.copy(
+            val storedId = event?.id ?: createdId
+            val id = storedId
+                ?: repository.create(name, newDuration, startAt, poolId).also { createdId = it }
+            val updated = storedId == null || repository.update(
+                Event(
+                    id = storedId,
                     name = name,
                     startAt = startAt,
                     durationMs = newDuration,
-                    poolPlaylistId = poolId
+                    poolPlaylistId = poolId,
+                    createdAt = 0 // update() keeps the stored one.
                 )
             )
             var saved = id != null && updated
@@ -157,6 +172,9 @@ fun EventEditor(
                     saved = changed != null && repository.savePivot(changed)
                 }
             }
+            if (saved && id != null && editedRelative != null) {
+                saved = repository.saveRelative(id, decodeRange(editedRelative))
+            }
             saving = false
             if (!saved) failed = true
             else if (preview && id != null) onPreview(id)
@@ -170,6 +188,7 @@ fun EventEditor(
             initialPivot = pivot,
             eventId = eventId,
             durationMs = duration,
+            relative = relative != null,
             pivotSheet = { current, onSavePivot, onDismiss ->
                 PivotSheet(
                     initial = current,
@@ -183,6 +202,9 @@ fun EventEditor(
                 )
             },
             onDone = { points, newPivot ->
+                // A range the user has not moved belongs to the old curve, so it follows the new one.
+                val before = curveBeingEdited?.let { decodeCurve(it) } ?: defaultCurve(duration)
+                if (relative == rangeOf(before)) relativeText = encodeRange(rangeOf(points))
                 curveText = encodeCurve(points)
                 pivotText = newPivot?.let { encodePivot(it) } ?: ""
                 editingCurve = false
@@ -294,6 +316,9 @@ fun EventEditor(
                         Text(pivotSummary(pivot, clock, dropTitle))
                     }
                     OutlinedButton(onClick = { editingCurve = true }) { Text("Edit energy and Pivot") }
+                    RelativeGraphSetting(relative, whenTurnedOn = rangeOf(shown)) {
+                        relativeText = it?.let(::encodeRange) ?: ""
+                    }
                     if (pivotProblemText != null) {
                         Text(
                             "$pivotProblemText Edit or remove the Pivot to save.",

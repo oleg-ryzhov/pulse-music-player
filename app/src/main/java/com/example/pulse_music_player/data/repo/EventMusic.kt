@@ -15,7 +15,9 @@ import com.example.pulse_music_player.engine.checkPlan
 import com.example.pulse_music_player.engine.effectiveEnergy
 import com.example.pulse_music_player.engine.planEvent
 import com.example.pulse_music_player.engine.planStillFits
+import com.example.pulse_music_player.engine.relativeCurve
 import com.example.pulse_music_player.engine.songShape
+import com.example.pulse_music_player.engine.usualEnergies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -50,6 +52,18 @@ class EventMusic(
         )
     }
 
+    /** The energies of the playlist, or null when the graph is not relative. */
+    private val usual = details.relative?.let { usualEnergies(candidates.values) }
+
+    /** The curve the plan follows. The drawn one, unless the graph is relative. */
+    private val curve =
+        if (usual == null) details.curve else relativeCurve(details.curve, details.relative!!, usual)
+
+    /** Among songs that are much alike, a small difference in energy already counts. */
+    private val tolerance =
+        if (usual == null) TIE_TOLERANCE
+        else (TIE_TOLERANCE * (usual.high - usual.low) / 100).coerceAtLeast(1)
+
     /** Songs without a graph are planned by their one energy value only. */
     val unmeasured: Int = tracks.size - shapes.size
 
@@ -78,8 +92,8 @@ class EventMusic(
     ): List<PlannedTrack> = withContext(Dispatchers.Default) {
         planEvent(
             PlanRequest(
-                candidates.values.toList(), details.curve, length, seed,
-                pivotAtMs?.let { PivotAim(it, pivotTrackId) }, placed, TIE_TOLERANCE,
+                candidates.values.toList(), curve, length, seed,
+                pivotAtMs?.let { PivotAim(it, pivotTrackId) }, placed, tolerance,
                 SONG_OVERLAP_MS, fromMs, used, tracks[lastTrackId]?.artist
             )
         ).tracks

@@ -42,7 +42,8 @@ private const val ENERGY_NUDGE = 5
 /**
  * Edits an event's energy curve on a graph. Tap empty space to add a point, tap a point to
  * select it, drag a point to move it. The buttons under the graph move the selected point in
- * small steps. Nothing is stored here: [onDone] hands back the new curve.
+ * small steps. Nothing is stored here: [onDone] hands back the new curve. With a [relative]
+ * graph only the shape counts, so the numbers are not shown.
  */
 @Composable
 fun CurveEditor(
@@ -50,6 +51,7 @@ fun CurveEditor(
     initialPivot: Pivot?,
     eventId: Long,
     durationMs: Long,
+    relative: Boolean,
     pivotSheet: @Composable (Pivot?, (Pivot) -> Unit, () -> Unit) -> Unit,
     onDone: (List<EnergyPoint>, Pivot?) -> Unit,
     onCancel: () -> Unit,
@@ -226,8 +228,8 @@ fun CurveEditor(
             val point = points[current]
             val isEnd = current == 0 || current == points.lastIndex
             Text(
-                "Point ${current + 1} of ${points.size}: ${formatOffset(point.offsetMs)}, " +
-                    "energy ${point.energy}",
+                "Point ${current + 1} of ${points.size}: ${formatOffset(point.offsetMs)}" +
+                    if (relative) "" else ", energy ${point.energy}",
                 style = MaterialTheme.typography.titleSmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,7 +260,7 @@ fun CurveEditor(
                         )
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("Energy -$ENERGY_NUDGE") }
+                ) { Text(if (relative) "Lower" else "Energy -$ENERGY_NUDGE") }
                 OutlinedButton(
                     onClick = {
                         text = encodeCurve(
@@ -266,7 +268,7 @@ fun CurveEditor(
                         )
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("Energy +$ENERGY_NUDGE") }
+                ) { Text(if (relative) "Higher" else "Energy +$ENERGY_NUDGE") }
             }
             if (isEnd) {
                 Text(

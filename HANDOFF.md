@@ -1,11 +1,11 @@
 # Pulse: Project Handoff (updated Dec 29, 2026)
 
-## CURRENT STATUS (Dec 29)
+## CURRENT STATUS (Dec 30)
 
 **The plan is `docs/new-year-plan.md`.** `[DECIDED]` Where this file disagrees with it, the plan wins.
 The goal is a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
 
-**Version 1.6 (versionCode 7), branch `folder-files`.** It holds every package below; the older `package-*` branches are parts of it.
+**Version 1.6.1 (versionCode 8), branch `relative-graph`**, made from `folder-files` (1.6). It holds every package below; the older `package-*` branches are parts of it.
 
 | Package | State |
 |---|---|
@@ -17,14 +17,17 @@ The goal is a surprise for the guests on December 31. No work is planned after N
 | F. Mass rename, folders first, new look | The user likes the look; renaming checked on the emulator only |
 | Folder management (new, rename, move, remove) | Written, checked on the emulator only |
 | G. Templates and event editor | Three templates only: Slow burn, Steady climb, Party all night |
+| Relative graph and late start (1.6.1, asked for by the user on Dec 30) | Written, unit tested, tried on the emulator |
 
-**Last checks (Dec 29):** 267 unit tests and 21 emulator tests passed, 0 failed. The emulator tests ran on the APK signed for the phone.
+**Last checks of 1.6.1 (Dec 30):** 276 unit tests passed, 0 failed. The 21 emulator tests were not run again for 1.6.1. By hand on the emulator with made-up songs: the Relative graph switch is saved with the event; an event 12 s short warned, stayed silent for 12 s and started from the beginning of the song at full volume; resuming after a pause; playing a mix of the same plan. `/code-review high` covered the relative graph, but not the late start, which was only read again by hand.
+
+**Last checks of 1.6 (Dec 29):** 267 unit tests and 21 emulator tests passed, 0 failed. The emulator tests ran on the APK signed for the phone.
 Walked through on the emulator with made-up songs: moving songs and folders (Deny, Allow, rotation, while playing), a taken folder name, empty folders, mass rename of 12 songs and its undo, curve editor, Pivot settings, plan preview, placed songs, making the final mix, an out-of-date mix, rehearsing the Pivot with a pause, search and Back, large text, dragging in the queue, the sleep timer. `/code-review high` found 7 problems; all are fixed.
 
-**Not tested:** final mix, Pivot timing, folder changes and mass rename on the real phone; real music in a planned event; an SD card; the look of the progress notification; a mix of several hours.
+**Not tested:** final mix, Pivot timing, folder changes and mass rename on the real phone; the relative graph with real music; the late start with a Pivot, only covered by unit tests, and with the screen off; an SD card; the look of the progress notification; a mix of several hours.
 
 **Next step**
-1. The user installs 1.6 over the old version, exports the library data, and tries the event with real songs. Old plans need "Regenerate".
+1. The user has tried 1.6 with real songs (no details given). Now 1.6.1 is installed over it, and the relative graph tried in the real event.
 2. Rehearsals from section 5 of the plan; log them in the table below.
 3. Dec 30: fixes only, make and approve the final mix, feature freeze. Dec 31: no code changes.
 4. Not built from package G, only if the user asks before the freeze: an event from selected songs, a suggested length, typed curve points, a Pivot time typed to the second, moving placed songs on the graph, the other 5 templates. The volume graph and graph zooming were first in the cut order.
@@ -84,6 +87,7 @@ Numbers 3, 4, 5 and 12 were removed; `CLAUDE.md` refers to the numbers, so they 
 | The drawn curve wins | `[DECIDED]` | No forced build-up before the Pivot, so "Build-up" and "Style" left the Pivot settings. The database still has the columns |
 | Files renamed on the phone | `[DECIDED]` | `Artist - Title` with the old extension; tags inside the files are not rewritten `[ASSUMED]` |
 | Online name search | `[DECIDED]` | MusicBrainz, at most once a second, only when the user presses it. The request names only the app and its version; no contact address |
+| Relative graph | `[DECIDED]` | A switch per event with a range slider. Kept out of the database and the export `[ASSUMED]`, to keep a change this late small |
 | Big moments | `[DECIDED]` | Up to 3 ranked suggestions. The rule was tuned on three songs `[ASSUMED]` |
 | Folder management | `[ASSUMED]` | Android 11+ only. Targets only inside `Music`, because Android refuses most other places. Folders are never merged, a rename that changes only upper or lower case is refused, at most 2,000 songs at once, nothing is copied or deleted |
 | Final mix | `[DECIDED]` | No skipping and no moving the Pivot inside it. An out-of-date mix never plays without a warning |
@@ -98,6 +102,8 @@ Numbers 3, 4, 5 and 12 were removed; `CLAUDE.md` refers to the numbers, so they 
 ## 6. How events work
 
 - **Plan:** `engine/EventPlanner.kt` puts the Pivot song so that its moment is exactly at the Pivot, keeps placed songs at their time, and fills the gaps with songs whose graph fits the curve. Shortened songs are cut where they are quiet. The same seed gives the same plan. Warnings are `PlanWarning`.
+- **Late start:** with up to 30 s (`LATEST_START_MS`) of music missing, the first song starts that much later (`PlanWarning.StartsLate`). Songs at fixed times and the Pivot never move, so only the music before them can wait. Without a mix, `EventConductor` plays the first song silently meanwhile, so that Android does not refuse to start it.
+- **Relative graph:** `relativeCurve` in `engine/Curve.kt` stretches the drawn curve over the range the user chose, measured against the usual energies of the playlist. `EventMusic` does this just before planning, so the stored curve never changes and the planner knows nothing of it. The setting is in `RelativeGraphStore` (DataStore), and changing it deletes the plan.
 - **Energy per part:** `SongShape` holds the graph of a song. Only the first part of a very long song is measured (`GRAPH_LIMIT_MS`).
 - **Final mix:** `EventMixer` turns a plan into one M4A through `EventClips`, `Mixer`, `Limiter` and `M4aWriter`, and `EventMixStore` keeps it with the plan it was made from. `MixService` keeps the phone awake meanwhile.
 - **Playing:** `EventConductor` follows the clock, joins late at the right place and returns to the schedule after a pause. Without a mix it can also skip and move the Pivot, and plans the rest again.
@@ -136,6 +142,7 @@ Tables: `tracks`, `track_graphs`, `tags`, `track_tags`, `playlists`, `playlist_i
 - Restore recognises an event only by its creation time and looks for songs by folder, file name and size first. After moving or renaming many files, export again.
 - After a mass rename the mini player shows the old title until another song plays or the app restarts.
 - Songs without an album tag keep their old folder name as album after a move. That name comes from Android.
+- The export does not contain the relative graph setting; after a restore it is off.
 - Covers and other files that are not songs stay in the old folder. No moves between the phone and an SD card.
 - An event is forgotten if Android kills the app; press Join live again. Events do not start by themselves at the start time.
 - A Bluetooth speaker adds a delay. Check midnight against a clock.
