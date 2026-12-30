@@ -21,7 +21,7 @@ class PlanCheckTest {
     fun planStopsFittingWhenATrackLeavesOrAHoleAppears() {
         assertTrue(planStillFits(listOf(1, 2), rows, setOf(1, 2, 3)))
         assertFalse(planStillFits(listOf(1, 2), rows, setOf(1)))
-        assertFalse(planStillFits(listOf(2), rows.drop(1), setOf(1, 2)))
+        assertFalse(planStillFits(listOf(2), rows.drop(1), setOf(1, 2), firstOverlapMs = 6_000))
         val late = rows.map { it.copy(startOffsetMs = it.startOffsetMs + LATEST_START_MS) }
         assertTrue(planStillFits(listOf(1, 2), late, setOf(1, 2)))
     }

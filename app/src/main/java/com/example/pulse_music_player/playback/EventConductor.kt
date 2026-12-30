@@ -223,7 +223,16 @@ class EventConductor(private val player: PlayerController) {
                 return
             }
             if (event.paused != snapshot.paused) _state.value = event.copy(paused = snapshot.paused)
-            if (waiting || !snapshot.playing) continue
+            if (!snapshot.playing) continue
+            if (waiting) {
+                // The wait can be longer than the first song. Without this the queue could run
+                // out, and the event would never start.
+                if (snapshot.index != 0 || snapshot.positionMs > event.plan.first().durationMs / 2) {
+                    player.seekToSpot(0, 0)
+                    settleUntil = now + 1_500
+                }
+                continue
+            }
             if (silent) {
                 // Back to the beginning first, and only then with sound.
                 silent = false

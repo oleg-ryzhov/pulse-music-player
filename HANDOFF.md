@@ -5,7 +5,7 @@
 **The plan is `docs/new-year-plan.md`.** `[DECIDED]` Where this file disagrees with it, the plan wins.
 The goal is a surprise for the guests on December 31. No work is planned after New Year. `[DECIDED]`
 
-**Version 1.6.1 (versionCode 8), branch `relative-graph`**, made from `folder-files` (1.6). It holds every package below; the older `package-*` branches are parts of it.
+**Version 1.6.2 (versionCode 9), on `main`.** It holds every package below; the older `package-*` branches are parts of it.
 
 | Package | State |
 |---|---|
@@ -19,6 +19,8 @@ The goal is a surprise for the guests on December 31. No work is planned after N
 | G. Templates and event editor | Three templates only: Slow burn, Steady climb, Party all night |
 | Relative graph and late start (1.6.1, asked for by the user on Dec 30) | Written, unit tested, tried on the emulator |
 
+**1.6.2 (Dec 30)** raises the longest late start from 30 s to 5 minutes. Unit tests passed; not tried on the emulator or phone, not reviewed.
+
 **Last checks of 1.6.1 (Dec 30):** 276 unit tests passed, 0 failed. The 21 emulator tests were not run again for 1.6.1. By hand on the emulator with made-up songs: the Relative graph switch is saved with the event; an event 12 s short warned, stayed silent for 12 s and started from the beginning of the song at full volume; resuming after a pause; playing a mix of the same plan. `/code-review high` covered the relative graph, but not the late start, which was only read again by hand.
 
 **Last checks of 1.6 (Dec 29):** 267 unit tests and 21 emulator tests passed, 0 failed. The emulator tests ran on the APK signed for the phone.
@@ -27,7 +29,7 @@ Walked through on the emulator with made-up songs: moving songs and folders (Den
 **Not tested:** final mix, Pivot timing, folder changes and mass rename on the real phone; the relative graph with real music; the late start with a Pivot, only covered by unit tests, and with the screen off; an SD card; the look of the progress notification; a mix of several hours.
 
 **Next step**
-1. The user has tried 1.6 with real songs (no details given). Now 1.6.1 is installed over it, and the relative graph tried in the real event.
+1. The user has tried 1.6 with real songs (no details given). Now 1.6.2 is installed over it, and the relative graph tried in the real event.
 2. Rehearsals from section 5 of the plan; log them in the table below.
 3. Dec 30: fixes only, make and approve the final mix, feature freeze. Dec 31: no code changes.
 4. Not built from package G, only if the user asks before the freeze: an event from selected songs, a suggested length, typed curve points, a Pivot time typed to the second, moving placed songs on the graph, the other 5 templates. The volume graph and graph zooming were first in the cut order.
@@ -102,7 +104,7 @@ Numbers 3, 4, 5 and 12 were removed; `CLAUDE.md` refers to the numbers, so they 
 ## 6. How events work
 
 - **Plan:** `engine/EventPlanner.kt` puts the Pivot song so that its moment is exactly at the Pivot, keeps placed songs at their time, and fills the gaps with songs whose graph fits the curve. Shortened songs are cut where they are quiet. The same seed gives the same plan. Warnings are `PlanWarning`.
-- **Late start:** with up to 30 s (`LATEST_START_MS`) of music missing, the first song starts that much later (`PlanWarning.StartsLate`). Songs at fixed times and the Pivot never move, so only the music before them can wait. Without a mix, `EventConductor` plays the first song silently meanwhile, so that Android does not refuse to start it.
+- **Late start:** with up to 5 minutes (`LATEST_START_MS`) of music missing, the first song starts that much later (`PlanWarning.StartsLate`). Songs at fixed times and the Pivot never move, so only the music before them can wait. Without a mix, `EventConductor` plays the first song silently meanwhile (from the beginning again when it gets halfway), so that Android does not refuse to start it.
 - **Relative graph:** `relativeCurve` in `engine/Curve.kt` stretches the drawn curve over the range the user chose, measured against the usual energies of the playlist. `EventMusic` does this just before planning, so the stored curve never changes and the planner knows nothing of it. The setting is in `RelativeGraphStore` (DataStore), and changing it deletes the plan.
 - **Energy per part:** `SongShape` holds the graph of a song. Only the first part of a very long song is measured (`GRAPH_LIMIT_MS`).
 - **Final mix:** `EventMixer` turns a plan into one M4A through `EventClips`, `Mixer`, `Limiter` and `M4aWriter`, and `EventMixStore` keeps it with the plan it was made from. `MixService` keeps the phone awake meanwhile.

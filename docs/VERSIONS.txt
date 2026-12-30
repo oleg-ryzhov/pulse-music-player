@@ -5,6 +5,13 @@ What changed in every version, newest first.
 The version number is shown in Android under Settings > Apps > Pulse.
 
 
+VERSION 1.6.2  (December 30, 2026)
+---------------------------------------------
+Changed
+- An event can now start up to 5 minutes late when its playlist is too short. Before,
+  the limit was 30 seconds. The plan still warns you and says how long the wait is.
+
+
 VERSION 1.6.1  (December 30, 2026)
 ---------------------------------------------
 Main change: an event's graph can show only a shape, without fixed energy numbers.

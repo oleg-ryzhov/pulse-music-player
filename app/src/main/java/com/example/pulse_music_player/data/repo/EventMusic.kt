@@ -77,8 +77,12 @@ class EventMusic(
                 )
             }
         }
-        plan.takeIf { planStillFits(details.plan.map { it.trackId }, rows(plan), tracks.keys) }
-            .orEmpty()
+        plan.takeIf {
+            planStillFits(
+                details.plan.map { it.trackId }, rows(plan), tracks.keys,
+                plan.firstOrNull()?.overlapMs ?: 0
+            )
+        }.orEmpty()
     }
 
     /** A plan for the whole event, or for the rest of it from [fromMs]. Can take a while. */

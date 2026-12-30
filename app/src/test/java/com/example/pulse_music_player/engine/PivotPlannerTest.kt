@@ -73,6 +73,16 @@ class PivotPlannerTest {
     }
 
     @Test
+    fun waitsNoLongerThanMusicIsMissing() {
+        // One minute is missing. Five songs leave 150 s before the Pivot song, and more are left.
+        val pool = listOf(song(2, IntArray(200) { 50 }, moment = 100_000)) +
+            (3L..11L).map { flatSong(it, 50) }
+        val plan = planEvent(PlanRequest(pool, flat, 2_060_000, 1, PivotAim(1_250_000, 2)))
+
+        assertTrue(plan.tracks.first().startOffsetMs <= 60_000)
+    }
+
+    @Test
     fun everyMomentIsOnThePivotOrThereIsAWarning() {
         val random = Random(7)
         repeat(400) { run ->

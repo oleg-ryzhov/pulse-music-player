@@ -69,7 +69,8 @@ class EventPlannerTest {
         assertEquals(listOf(30_000L, 3 * minute + 30_000), plan.tracks.map { it.startOffsetMs })
         assertEquals(listOf(PlanWarning.StartsLate(30_000)), plan.warnings)
         // With more missing, it starts on time and ends early.
-        assertEquals(0L, plan(pool, flat, 6 * minute + 31_000, 1).tracks.first().startOffsetMs)
+        assertEquals(5 * minute, plan(pool, flat, 11 * minute, 1).tracks.first().startOffsetMs)
+        assertEquals(0L, plan(pool, flat, 11 * minute + 1_000, 1).tracks.first().startOffsetMs)
     }
 
     @Test
@@ -122,7 +123,10 @@ class EventPlannerTest {
             val duration = random.nextLong(minute, 120 * minute)
             val plan = plan(pool, flat, duration, round)
 
-            var time = 0L
+            // The event may start late, but only when every song is needed.
+            var time = plan.tracks.first().startOffsetMs
+            assertTrue(time in 0..LATEST_START_MS)
+            if (time > 0) assertEquals(pool.size, plan.tracks.size)
             for (planned in plan.tracks) {
                 assertEquals(time, planned.startOffsetMs)
                 time += planned.durationMs

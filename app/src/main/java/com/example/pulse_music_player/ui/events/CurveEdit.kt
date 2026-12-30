@@ -148,6 +148,12 @@ fun formatOffset(offsetMs: Long): String {
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$seconds" else "$minutes:$seconds"
 }
 
+/** A wait, rounded up to whole seconds: "12 s", or "4:05 min" from a minute on. */
+fun formatWait(waitMs: Long): String {
+    val seconds = (waitMs + 999) / 1000
+    return if (seconds < 60) "$seconds s" else "${formatOffset(seconds * 1000)} min"
+}
+
 /** Keeps a curve as text, so a screen can hold it across rotation. */
 fun encodeCurve(points: List<EnergyPoint>): String =
     points.joinToString(";") { "${it.offsetMs}:${it.energy}" }

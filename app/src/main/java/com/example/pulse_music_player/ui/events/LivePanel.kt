@@ -49,7 +49,7 @@ fun LivePanel(live: LiveEvent, conductor: EventConductor, player: PlayerControll
         )
         if (index < 0) live.plan.firstOrNull()?.let {
             Text(
-                "Not enough music, so it starts in ${(it.startOffsetMs - time + 999) / 1000} s",
+                "Not enough music, so it starts in ${formatWait(it.startOffsetMs - time)}",
                 style = MaterialTheme.typography.titleMedium
             )
         }

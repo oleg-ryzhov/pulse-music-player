@@ -326,7 +326,7 @@ private fun warningText(warning: PlanWarning, title: (Long) -> String): String =
     is PlanWarning.PoolTooSmall ->
         "Not enough music: ${formatOffset(warning.coveredMs)} of ${formatOffset(warning.eventMs)}."
     is PlanWarning.StartsLate ->
-        "Not enough music: the first song starts ${(warning.lateMs + 999) / 1000} s after the event. " +
+        "Not enough music: the first song starts ${formatWait(warning.lateMs)} after the event. " +
             "Add a song to the playlist and tap Regenerate to start on time."
     is PlanWarning.ArtistRepeats -> "The same artist plays twice in a row ${warning.count} time(s)."
     is PlanWarning.PivotWithoutMoment ->

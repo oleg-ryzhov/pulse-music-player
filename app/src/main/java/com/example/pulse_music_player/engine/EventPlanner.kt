@@ -9,7 +9,10 @@ import kotlin.random.Random
 const val PLAN_TOLERANCE_MS = 5_000L
 
 /** When this much music or less is missing, the event starts later instead of ending early. */
-const val LATEST_START_MS = 30_000L
+const val LATEST_START_MS = 5 * 60_000L
+
+/** Waiting this long is always fine, even when another song could still fill the time. */
+private const val SHORT_WAIT_MS = 30_000L
 
 /** Different plans tried for one request. The best one is kept. */
 private const val ATTEMPTS = 40
@@ -205,8 +208,9 @@ private class Planner(private val request: PlanRequest) {
      * True when all songs together are only a little too short for the whole event. The rest
      * of a running event never waits: that would be a silence in the middle.
      */
+    private val missingMs = until - songs.sumOf { Piece(it, overlap).space }
     private val nearlyEnough = from == 0L && request.alreadyUsed.isEmpty() &&
-        until - songs.sumOf { Piece(it, overlap).space } in 1..LATEST_START_MS + overlap
+        missingMs in 1..LATEST_START_MS + overlap
 
     private fun curveAt(timeMs: Long) =
         curve[((timeMs - from) / CURVE_STEP_MS).toInt().coerceIn(0, curve.lastIndex)]
@@ -376,8 +380,15 @@ private class Planner(private val request: PlanRequest) {
             var time = right.start
             var after = right.song
             while (time > gapStart) {
-                val mayWait = left == null && from == 0L && time - gapStart <= LATEST_START_MS
-                if (mayWait && (nearlyEnough || songs.all { it.id in used })) break
+                // Never wait longer than music is missing while songs are left, and once songs
+                // have to repeat anyway, a long silence makes no sense either.
+                val longest = when {
+                    songs.all { it.id in used } ->
+                        if (repeated == 0) LATEST_START_MS else SHORT_WAIT_MS
+                    nearlyEnough -> missingMs.coerceIn(SHORT_WAIT_MS, LATEST_START_MS)
+                    else -> 0L
+                }
+                if (left == null && from == 0L && time - gapStart <= longest) break
                 val song = choose(after, repeats = true) { song ->
                     val space = Piece(song, overlap).space
                     misfit(song, song.start, maxOf(time - space, from - song.length), time)

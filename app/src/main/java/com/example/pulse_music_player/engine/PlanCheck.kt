@@ -67,15 +67,20 @@ private fun pivotWarning(rows: List<PlanRow>, atMs: Long): PlanWarning? {
 fun pivotIndex(starts: List<Long>, lengths: List<Long>, atMs: Long): Int =
     spotAt(starts, lengths, atMs)?.index ?: -1
 
-/** False when a track has left the pool or left a hole in the plan. A late start is no hole. */
+/**
+ * False when a track has left the pool or left a hole in the plan. A late start is no hole, but
+ * it looks like one left by the first song. Only then does the next song still overlap
+ * something before it: [firstOverlapMs].
+ */
 fun planStillFits(
     trackIds: List<Long>,
     rows: List<PlanRow>,
-    poolIds: Set<Long>
+    poolIds: Set<Long>,
+    firstOverlapMs: Long = 0
 ): Boolean {
     if (rows.isEmpty() || !poolIds.containsAll(trackIds)) return false
     var time = rows.first().startOffsetMs
-    if (time !in 0..LATEST_START_MS) return false
+    if (time !in 0..LATEST_START_MS || time > 0 && firstOverlapMs > 0) return false
     for (row in rows) {
         if (row.startOffsetMs != time) return false
         time += row.durationMs
